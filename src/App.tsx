@@ -860,7 +860,7 @@ function SingleMusikTalkEpisodeView() {
 
       {/* Sponsor Marquee Bar if entity has sponsor */}
       {sponsor && (
-        <div className="fixed top-[calc(env(safe-area-inset-top,0px)+2.75rem)] md:top-[calc(env(safe-area-inset-top,0px)+3rem)] left-0 right-0 z-40 md:pl-[80px]">
+        <div className="fixed top-[calc(var(--header-safe-pt)+42px)] md:top-[calc(env(safe-area-inset-top,0px)+3rem)] left-0 right-0 z-40 md:pl-[80px]">
           <SponsorMarquee 
             sponsor={sponsor} 
             onOpenSpot={openSpot} 
@@ -987,7 +987,7 @@ function HomeView({ homeConfig, liveTrack }: { homeConfig: HomepageConfig; liveT
       {heart.layer}
       {toast}
       {/* The Player Box in normal flex flow */}
-      <div className="relative z-10 w-full max-w-[500px] h-full flex flex-col justify-end pt-16 sm:pt-20 pb-2 md:pb-6 px-6 overflow-hidden mx-auto pointer-events-auto">
+      <div className="relative z-10 w-full max-w-[500px] h-full flex flex-col justify-end pt-[calc(var(--header-safe-pt)+40px)] md:pt-20 pb-2 md:pb-6 px-6 overflow-hidden mx-auto pointer-events-auto">
         <div className="flex-1 min-h-[10px]" />
         <div ref={playerCardRef} className="shrink-0 flex flex-col items-center w-full">
           <PlayerTicker className="mb-[7px]" />
@@ -1543,8 +1543,8 @@ function LegacyMusikTalkEpisodeRedirect() {
       <header 
         className={`z-40 w-full transition-all duration-500 ease-out ${
           isHome 
-            ? 'absolute top-8 left-0 right-0 bg-transparent pointer-events-auto' 
-            : `fixed top-0 left-0 right-0 pt-[calc(env(safe-area-inset-top,0px)+10px)] pb-1.5 sm:pb-2 ${
+            ? 'absolute top-[var(--header-safe-pt)] md:top-8 left-0 right-0 bg-transparent pointer-events-auto' 
+            : `fixed top-0 left-0 right-0 pt-[var(--header-safe-pt)] pb-1 md:pb-2 ${
                 isScrolled 
                   ? 'bg-black/60 backdrop-blur-md border-b border-white/5 shadow-lg' 
                   : 'bg-transparent border-b border-transparent shadow-none'
@@ -1555,14 +1555,14 @@ function LegacyMusikTalkEpisodeRedirect() {
         }}
       >
         <div className={`w-full max-w-[1600px] mx-auto px-6 sm:px-10 md:pl-[124px] flex justify-between items-center transition-all duration-300 ${
-          isHome ? 'h-12' : 'h-10 md:h-11'
+          isHome ? 'h-10 md:h-12' : 'h-10 md:h-11'
         }`}>
           {/* Left Column: Back button */}
           <div className="flex items-center gap-4 w-10 md:min-w-[200px] h-full">
             {!isHome && (
               <button 
                 onClick={handleBack}
-                className="text-white/80 hover:text-white hover:scale-110 transition-all cursor-pointer p-1.5 -ml-1.5 rounded-full flex items-center justify-center focus:outline-none"
+                className="w-10 h-10 -ml-2 text-white/80 hover:text-white hover:scale-110 transition-all cursor-pointer rounded-full flex items-center justify-center focus:outline-none"
                 aria-label="Torna indietro"
               >
                 <ChevronLeft size={24} />

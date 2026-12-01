@@ -11,7 +11,7 @@
   --safe-area-bottom: env(safe-area-inset-bottom, 0px);
   --safe-area-top: env(safe-area-inset-top, 0px);
   /* Compact header and page content spacing */
-  --header-safe-pt: calc(env(safe-area-inset-top, 0px) + 10px);
+  --header-safe-pt: max(15px, calc(env(safe-area-inset-top, 0px) + 8px));
   /* MiniPlayer bottom offset above mobile nav */
   --bottom-nav-h: 76px;
 }
@@ -19,6 +19,7 @@
 @media (min-width: 768px) {
   :root {
     --bottom-nav-h: 8px;
+    --header-safe-pt: calc(env(safe-area-inset-top, 0px) + 10px);
   }
 }
 
@@ -109,7 +110,7 @@
 
   /* Compact top spacing for container & detail pages under back button */
   .page-top-spacing {
-    padding-top: calc(env(safe-area-inset-top, 0px) + 4rem);
+    padding-top: calc(var(--header-safe-pt) + 46px);
   }
   @media (min-width: 768px) {
     .page-top-spacing {
@@ -118,7 +119,7 @@
   }
 
   .page-top-spacing-sponsored {
-    padding-top: calc(env(safe-area-inset-top, 0px) + 5.75rem);
+    padding-top: calc(var(--header-safe-pt) + 74px);
   }
   @media (min-width: 768px) {
     .page-top-spacing-sponsored {
