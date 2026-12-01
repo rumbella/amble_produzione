@@ -83,7 +83,10 @@ export function MiniPlayer({ visible, meta, playing, loading, onToggle, onOpen, 
               )}
               <span className="flex flex-col min-w-0">
                 <span className="font-space font-bold text-[13px] text-white truncate">{meta.title}</span>
-                {(loading || meta.subtitle) && (
+                {(loading ||
+                  (meta.subtitle &&
+                    meta.subtitle.replace(/\s+/g, ' ').trim().toLowerCase() !==
+                      meta.title.replace(/\s+/g, ' ').trim().toLowerCase())) && (
                   <span className="font-sans text-[11px] text-white/55 truncate">
                     {loading ? 'Connessione…' : meta.subtitle}
                   </span>

@@ -1023,9 +1023,11 @@ function HomeView({ homeConfig, liveTrack }: { homeConfig: HomepageConfig; liveT
                         <p className="w-full font-space font-bold text-white text-[15px] leading-tight truncate">
                           {liveTrack.title}
                         </p>
-                        <p className="w-full font-sans text-white/60 text-[12px] leading-tight truncate mt-0.5 min-h-[15px]">
-                          {liveTrack.artist || '\u00A0'}
-                        </p>
+                        {liveTrack.artist && (
+                          <p className="w-full font-sans text-white/60 text-[12px] leading-tight truncate mt-0.5">
+                            {liveTrack.artist}
+                          </p>
+                        )}
                       </div>
                     </div>
                   </motion.div>
@@ -1173,7 +1175,7 @@ function LegacyMusikTalkEpisodeRedirect() {
     if (!liveIsCurrent) return;
     setNowPlaying({
       title: liveTrack.title ?? 'Radio Amblè Live',
-      subtitle: liveTrack.title ? (liveTrack.artist ?? 'In diretta') : 'In diretta dall’Amblè',
+      subtitle: liveTrack.title ? (liveTrack.artist ?? undefined) : 'In diretta dall’Amblè',
       image: liveTrack.artwork ?? 'https://radioamble-cdn.b-cdn.net/logo_radioamble.png',
       href: '/live',
     });
