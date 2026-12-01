@@ -40,6 +40,7 @@ import { ShareButton, useShare } from './components/ShareButton';
 import { ContentNotFound } from './components/ContentNotFound';
 import { useLiveNowPlaying, type LiveTrack } from './hooks/useLiveNowPlaying';
 import { VinylPlayButton } from './components/VinylPlayButton';
+import { USE_VINYL_PLAY } from './config/ui';
 import {
   livePath,
   setPath,
@@ -92,9 +93,6 @@ export type { Song };
 
 // Copertina del brano in onda nel player: false = nascosta (per rimetterla basta true)
 const SHOW_LIVE_ARTWORK = false;
-
-// Pulsante play a disco nel player della diretta: true = disco, false = pulsante bianco classico
-const USE_VINYL_PLAY = true;
 
 function getSpansForTotal(N: number): number[] {
   if (N <= 0) return [];
@@ -827,7 +825,7 @@ function SingleMusikTalkEpisodeView() {
                 <Heart size={22} strokeWidth={isLiked ? 2.5 : 1} className={isLiked ? "fill-white" : ""} />
               </button>
 
-              <div className="flex items-center justify-center gap-4 w-full">
+              <div className="flex items-center justify-center gap-2 sm:gap-4 w-full">
                 <button 
                   onClick={goToPrev}
                   className={`p-2 transition-transform hover:scale-110 flex items-center justify-center ${epIndex === 0 ? 'text-white/30 cursor-not-allowed' : 'text-white'}`}
@@ -836,13 +834,23 @@ function SingleMusikTalkEpisodeView() {
                   <SkipBack size={24} strokeWidth={2} />
                 </button>
 
-                <button 
-                  onClick={() => togglePlay(ep.audioUrl, epMeta)}
-                  className={`w-16 h-16 rounded-full bg-white text-black flex items-center justify-center hover:scale-105 transition-transform mx-2 ${trackIsPlaying && !trackIsLoading ? 'play-pulse' : ''}`}
-                  aria-label={trackIsLoading ? "Connessione in corso" : trackIsPlaying ? "Pause" : "Play"}
-                >
-                  <PlayButtonIcon playing={trackIsPlaying} loading={trackIsLoading} size={28} />
-                </button>
+                {USE_VINYL_PLAY ? (
+                  <VinylPlayButton
+                    artwork={ep.imageUrl}
+                    playing={trackIsPlaying}
+                    loading={trackIsLoading}
+                    onClick={() => togglePlay(ep.audioUrl, epMeta)}
+                    size={84}
+                  />
+                ) : (
+                  <button 
+                    onClick={() => togglePlay(ep.audioUrl, epMeta)}
+                    className={`w-16 h-16 rounded-full bg-white text-black flex items-center justify-center hover:scale-105 transition-transform mx-2 ${trackIsPlaying && !trackIsLoading ? 'play-pulse' : ''}`}
+                    aria-label={trackIsLoading ? "Connessione in corso" : trackIsPlaying ? "Pause" : "Play"}
+                  >
+                    <PlayButtonIcon playing={trackIsPlaying} loading={trackIsLoading} size={28} />
+                  </button>
+                )}
 
                 <button 
                   onClick={goToNext}

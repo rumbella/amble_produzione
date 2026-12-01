@@ -3,6 +3,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { X } from 'lucide-react';
 import { PlayButtonIcon } from './PlayButtonIcon';
 import { useSwipe } from '../hooks/useSwipe';
+import { USE_VINYL_MINI } from '../config/ui';
+import { ensureVinylStyle } from './VinylPlayButton';
 
 export interface NowPlaying {
   /** Titolo del brano / episodio / "Diretta" */
@@ -31,6 +33,7 @@ interface MiniPlayerProps {
  * su desktop centrata in basso.
  */
 export function MiniPlayer({ visible, meta, playing, loading, onToggle, onOpen, onClose }: MiniPlayerProps) {
+  ensureVinylStyle();
   const isTouch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
   const swipeRef = useSwipe<HTMLDivElement>(
     {
@@ -69,11 +72,14 @@ export function MiniPlayer({ visible, meta, playing, loading, onToggle, onOpen, 
                 <img
                   src={meta.image}
                   alt=""
-                  className="w-11 h-11 rounded-lg object-cover shrink-0 bg-white/5"
+                  className={`w-11 h-11 object-cover shrink-0 bg-white/5 ${
+                    USE_VINYL_MINI ? 'rounded-full ra-vinyl-disc' : 'rounded-lg'
+                  }`}
+                  style={USE_VINYL_MINI ? { animationPlayState: playing && !loading ? 'running' : 'paused' } : undefined}
                   referrerPolicy="no-referrer"
                 />
               ) : (
-                <div className="w-11 h-11 rounded-lg shrink-0 bg-white/10" />
+                <div className={`w-11 h-11 shrink-0 bg-white/10 ${USE_VINYL_MINI ? 'rounded-full' : 'rounded-lg'}`} />
               )}
               <span className="flex flex-col min-w-0">
                 <span className="font-space font-bold text-[13px] text-white truncate">{meta.title}</span>

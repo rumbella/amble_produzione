@@ -11,7 +11,7 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) { .ra-vinyl-disc { animation: none !important; } }
 `;
 
-function ensureStyle() {
+export function ensureVinylStyle() {
   if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return;
   const el = document.createElement('style');
   el.id = STYLE_ID;
@@ -36,7 +36,7 @@ interface VinylPlayButtonProps {
  * L'icona play/pausa resta sempre visibile al centro.
  */
 export function VinylPlayButton({ artwork, playing, loading, onClick, size = 84, ariaLabel }: VinylPlayButtonProps) {
-  ensureStyle();
+  ensureVinylStyle();
   const spinning = playing && !loading;
 
   // Se la copertina non si carica si passa al logo; se manca anche quello, disco scuro senza immagine
@@ -45,7 +45,7 @@ export function VinylPlayButton({ artwork, playing, loading, onClick, size = 84,
   const wanted = artwork || FALLBACK_LABEL;
   const image = failed === wanted ? (wanted === FALLBACK_LABEL ? null : FALLBACK_LABEL) : wanted;
 
-  const iconSize = Math.round(size * 0.6); // cerchio bianco grande: il Play resta il protagonista
+  const iconSize = Math.round(size * 0.6);
 
   return (
     <button

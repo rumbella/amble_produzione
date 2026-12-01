@@ -15,6 +15,8 @@ import { useHeartBurst } from '../components/HeartBurst';
 import { ShareButton, useShare } from '../components/ShareButton';
 import { ContentNotFound } from '../components/ContentNotFound';
 import { playlistPath, playlistTrackPath } from '../lib/shareLinks';
+import { VinylPlayButton } from '../components/VinylPlayButton';
+import { USE_VINYL_PLAY } from '../config/ui';
 
 export function SingleSongView() {
   const { isPlaying, isLoading, togglePlay, playTrack, userLikes, toggleLike, currentTrackUrl } = usePlayer();
@@ -174,7 +176,7 @@ export function SingleSongView() {
               <Heart size={22} strokeWidth={isLiked ? 2.5 : 1} className={isLiked ? "fill-white" : ""} />
             </button>
 
-            <div className="flex items-center justify-center gap-4 w-full">
+            <div className="flex items-center justify-center gap-2 sm:gap-4 w-full">
               <button 
                 onClick={goToPrev}
                 className={`p-2 transition-transform hover:scale-110 flex items-center justify-center ${sIndex === 0 ? 'text-white/30 cursor-not-allowed' : 'text-white'}`}
@@ -183,13 +185,23 @@ export function SingleSongView() {
                 <SkipBack size={24} strokeWidth={2} />
               </button>
 
-              <button 
-                onClick={() => togglePlay(songAudio, songMeta)}
-                className={`w-16 h-16 rounded-full bg-white text-black flex items-center justify-center hover:scale-105 transition-transform mx-2 ${trackIsPlaying && !trackIsLoading ? 'play-pulse' : ''}`}
-                aria-label={trackIsLoading ? "Connessione in corso" : trackIsPlaying ? "Pause" : "Play"}
-              >
-                <PlayButtonIcon playing={trackIsPlaying} loading={trackIsLoading} size={28} />
-              </button>
+              {USE_VINYL_PLAY ? (
+                <VinylPlayButton
+                  artwork={song.imageUrl || playlist.imageUrl}
+                  playing={trackIsPlaying}
+                  loading={trackIsLoading}
+                  onClick={() => togglePlay(songAudio, songMeta)}
+                  size={84}
+                />
+              ) : (
+                <button 
+                  onClick={() => togglePlay(songAudio, songMeta)}
+                  className={`w-16 h-16 rounded-full bg-white text-black flex items-center justify-center hover:scale-105 transition-transform mx-2 ${trackIsPlaying && !trackIsLoading ? 'play-pulse' : ''}`}
+                  aria-label={trackIsLoading ? "Connessione in corso" : trackIsPlaying ? "Pause" : "Play"}
+                >
+                  <PlayButtonIcon playing={trackIsPlaying} loading={trackIsLoading} size={28} />
+                </button>
+              )}
 
               <button 
                 onClick={goToNext}
