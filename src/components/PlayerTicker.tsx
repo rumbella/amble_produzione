@@ -6,19 +6,21 @@ export interface PlayerTickerProps {
   duration?: number;
   href?: string;
   ctaText?: string;
+  className?: string;
 }
 
 export const PlayerTicker: React.FC<PlayerTickerProps> = ({ 
   text, 
   duration = 45, 
   href = "https://disclaimerofficial.com/", 
-  ctaText = "WWW.DISCLAIMEROFFICIAL.COM"
+  ctaText = "WWW.DISCLAIMEROFFICIAL.COM",
+  className = "mb-[11px]",
 }) => (
   <a 
     href={href} 
     target="_blank" 
     rel="noopener noreferrer" 
-    className="w-full h-[36px] glass-panel overflow-hidden flex items-center shrink-0 mb-[11px] mt-auto border-y border-white/10 bg-white/5 cursor-pointer hover:border-white/20 transition-all hover:bg-white/10 group/ticker"
+    className={`w-full h-[36px] glass-panel overflow-hidden flex items-center shrink-0 mt-auto border-y border-white/10 bg-white/5 cursor-pointer hover:border-white/20 transition-all hover:bg-white/10 group/ticker ${className}`}
     title={`Visita ${href.replace("https://", "").replace("www.", "")}`}
   >
     <motion.div

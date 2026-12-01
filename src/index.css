@@ -163,6 +163,34 @@
   }
 }
 
+@keyframes live-dot-halo {
+  0% {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  100% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+
+.live-dot-halo {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background-color: #ff2e55;
+  pointer-events: none;
+  animation: live-dot-halo 1.6s cubic-bezier(0.22, 0.61, 0.36, 1) infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-dot-halo {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+}
+
 @keyframes soundwave-bar-1 { 0%, 100% { height: 4px; } 50% { height: 14px; } }
 @keyframes soundwave-bar-2 { 0%, 100% { height: 14px; } 50% { height: 4px; } }
 @keyframes soundwave-bar-3 { 0%, 100% { height: 6px; } 50% { height: 12px; } }

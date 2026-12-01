@@ -990,75 +990,62 @@ function HomeView({ homeConfig, liveTrack }: { homeConfig: HomepageConfig; liveT
       <div className="relative z-10 w-full max-w-[500px] h-full flex flex-col justify-end pt-16 sm:pt-20 pb-2 md:pb-6 px-6 overflow-hidden mx-auto pointer-events-auto">
         <div className="flex-1 min-h-[10px]" />
         <div ref={playerCardRef} className="shrink-0 flex flex-col items-center w-full">
-          <PlayerTicker />
+          <PlayerTicker className="mb-[7px]" />
           <div 
             ref={playerSwipeRef}
-            className="glass-panel animated-gradient-border w-full px-6 pt-4 sm:pt-6 pb-6 sm:pb-8 flex flex-col items-center text-center shrink-0 bg-[#0c0c0e]/45 backdrop-blur-md shadow-2xl"
+            className="glass-panel animated-gradient-border w-full px-4 py-3 sm:py-4 flex flex-col items-center text-center shrink-0 bg-[#0c0c0e]/45 backdrop-blur-md shadow-2xl"
           >
             <PlayerSponsor sponsor={homeConfig.sponsor} />
             
-            <div className="w-full mt-1 mb-5 min-h-[60px] flex flex-col items-center justify-center">
-              <AnimatePresence mode="wait" initial={false}>
-                {liveTrack.title ? (
-                  <motion.div
-                    key={liveTrack.title}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.25 }}
-                    className="w-full flex flex-col items-center gap-1.5"
-                  >
-                    <span className="inline-flex items-center justify-center gap-1.5 font-sans text-[9px] sm:text-[10px] tracking-[0.15em] text-white/70 uppercase">
+            <AnimatePresence mode="wait" initial={false}>
+              {liveTrack.title && (
+                <motion.div
+                  key={`${liveTrack.title}|${liveTrack.artist ?? ''}`}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.25 }}
+                  className="w-full mt-1 mb-2 flex items-center justify-center gap-2 max-w-full"
+                >
+                  {SHOW_LIVE_ARTWORK && liveTrack.artwork && (
+                    <img
+                      src={liveTrack.artwork}
+                      alt=""
+                      className="w-9 h-9 rounded-md object-cover shrink-0 border border-white/10"
+                      referrerPolicy="no-referrer"
+                    />
+                  )}
+                  <div className="min-w-0 max-w-full flex flex-col items-center justify-center text-center">
+                    <div className="flex items-center justify-center gap-2 max-w-full">
                       <span
-                        className="w-1.5 h-1.5 rounded-full bg-[#ff2e55] animate-pulse shrink-0"
+                        className="relative inline-flex items-center justify-center w-[7px] h-[7px] shrink-0"
                         aria-hidden="true"
-                      />
-                      IN ONDA
-                    </span>
-                    <div className="flex items-center justify-center gap-2.5 w-full max-w-full min-h-[40px]">
-                      {SHOW_LIVE_ARTWORK && liveTrack.artwork && (
-                        <img
-                          src={liveTrack.artwork}
-                          alt=""
-                          className="w-10 h-10 rounded-md object-cover shrink-0 border border-white/10"
-                          referrerPolicy="no-referrer"
-                        />
-                      )}
-                      <div className="min-w-0 flex flex-col items-center justify-center text-center">
-                        <p className="w-full font-space font-bold text-white text-[15px] leading-tight truncate">
-                          {liveTrack.title}
-                        </p>
-                        {liveTrack.artist && (
-                          <p className="w-full font-sans text-white/60 text-[12px] leading-tight truncate mt-0.5">
-                            {liveTrack.artist}
-                          </p>
-                        )}
-                      </div>
+                      >
+                        <span className="live-dot-halo" />
+                        <span className="relative w-[7px] h-[7px] rounded-full bg-[#ff2e55]" />
+                      </span>
+                      <p className="min-w-0 font-space font-bold text-white text-[13px] sm:text-[14px] leading-tight truncate">
+                        {liveTrack.title}
+                      </p>
                     </div>
-                  </motion.div>
-                ) : (
-                  <motion.p
-                    key="radio-amble-live"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.25 }}
-                    className="font-sans text-[9px] sm:text-[10px] tracking-[0.15em] text-white/70 uppercase"
-                  >
-                    radio amblè live
-                  </motion.p>
-                )}
-              </AnimatePresence>
-            </div>
+                    {liveTrack.artist && (
+                      <p className="w-full font-sans text-white/60 text-[11px] leading-[1.15] truncate mt-[2px]">
+                        {liveTrack.artist}
+                      </p>
+                    )}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
-            <div className="flex items-center justify-between w-full max-w-[260px]">
+            <div className={`flex items-center justify-between w-full max-w-[260px] ${!liveTrack.title ? 'mt-2' : ''}`}>
               <LikeButton
                 itemId={itemId}
                 isLiked={isLiked}
                 onToggle={toggleLike}
                 size={22}
                 strokeWidth={isLiked ? 2.5 : 1}
-                className={`p-2 transition-transform hover:scale-110 flex items-center justify-center ${isLiked ? 'text-white' : 'text-white/80'}`}
+                className={`w-11 h-11 transition-transform hover:scale-110 flex items-center justify-center ${isLiked ? 'text-white' : 'text-white/80'}`}
                 iconClassName={isLiked ? 'fill-white' : ''}
                 ariaLabel="Like"
               />
@@ -1102,7 +1089,7 @@ function HomeView({ homeConfig, liveTrack }: { homeConfig: HomepageConfig; liveT
                 )}
               </div>
 
-              <ShareButton target={liveShareTarget} statId="radio-amble-live" />
+              <ShareButton target={liveShareTarget} statId="radio-amble-live" className="w-11 h-11" />
             </div>
           </div>
         </div>
