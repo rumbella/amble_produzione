@@ -57,7 +57,7 @@ export function MiniPlayer({ visible, meta, playing, loading, onToggle, onOpen, 
           <div
             ref={swipeRef}
             data-no-swipe
-            className="flex items-center gap-3 rounded-2xl bg-[#121214]/90 backdrop-blur-xl border border-white/10 shadow-[0_10px_30px_rgba(0,0,0,0.5)] p-2 pr-3"
+            className="glass-panel animated-gradient-border flex items-center gap-3 bg-[#0c0c0e]/45 backdrop-blur-md shadow-2xl p-2 pr-3"
           >
             <button
               type="button"

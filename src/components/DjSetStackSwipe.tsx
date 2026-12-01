@@ -5,6 +5,8 @@ import { Song, PlaylistItem } from '../types';
 import { usePlayer } from '../contexts/PlayerContext';
 import { PlayButtonIcon } from './PlayButtonIcon';
 import type { NowPlaying } from './MiniPlayer';
+import { useShare } from './ShareButton';
+import { setTrackPath } from '../lib/shareLinks';
 
 export interface DjSetStackSwipeProps {
   songsList: Song[];
@@ -34,6 +36,7 @@ export function DjSetStackSwipe({
   const onPlayToggle = propOnPlayToggle ?? player.togglePlay;
   const userLikes = propUserLikes ?? player.userLikes;
   const onLikeToggle = propOnLikeToggle ?? player.toggleLike;
+  const { share, toast } = useShare();
   const [currentIndex, setCurrentIndex] = useState(0);
 
   const handleNext = () => {
@@ -147,7 +150,7 @@ export function DjSetStackSwipe({
                               title: song.title,
                               subtitle: playlist.title,
                               image: song.imageUrl || trackCover || playlist.imageUrl,
-                              href: `/djset/${playlist.id}/song/${index}`,
+                              href: setTrackPath(playlist.slug, song.slug),
                             });
                           }
                         }}
@@ -222,14 +225,11 @@ export function DjSetStackSwipe({
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        if (navigator.share) {
-                          navigator.share({ 
-                            title: `${song.title} - ${playlist.title}`, 
-                            url: window.location.href 
-                          }).catch(err => {
-                            if (err.name !== 'AbortError') console.error("Share failed", err);
-                          });
-                        }
+                        share({
+                          path: setTrackPath(playlist.slug, song.slug),
+                          title: `${song.title} – ${playlist.title}`,
+                          text: `Ascolta ${song.title} di ${playlist.author} su Radio Amblè`,
+                        });
                       }}
                       className="p-1.5 rounded-full hover:bg-white/5 text-white/40 hover:text-white transition-colors"
                       title="Condividi"
@@ -261,7 +261,7 @@ export function DjSetStackSwipe({
               title: topSong.title,
               subtitle: playlist.title,
               image: topSong.imageUrl || trackCovers[currentIndex % trackCovers.length] || playlist.imageUrl,
-              href: `/djset/${playlist.id}/song/${currentIndex}`,
+              href: setTrackPath(playlist.slug, topSong.slug),
             } : undefined)}
             className="w-16 h-16 rounded-full bg-white text-black flex items-center justify-center transition-all duration-300 hover:scale-105 active:scale-95 shadow-[0_8px_24px_rgba(255,255,255,0.25)]"
             aria-label={isTopLoading ? "Connessione in corso" : "Play/Pause"}
@@ -304,6 +304,7 @@ export function DjSetStackSwipe({
           <span>I BRANI DEL SET</span>
         </button>
       </div>
+      {toast}
     </div>
   );
 }

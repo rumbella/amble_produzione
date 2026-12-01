@@ -1,5 +1,5 @@
 import React from 'react';
-import { useParams, useNavigate } from 'react-router';
+import { useParams, Navigate } from 'react-router';
 import { motion } from 'motion/react';
 import { ChevronRight } from 'lucide-react';
 import { MUSIC_PLAYLISTS, getPlaylistSongs } from '../data/podcasts';
@@ -10,18 +10,34 @@ import SongRowItem from '../components/SongRowItem';
 import { PlayButtonIcon } from '../components/PlayButtonIcon';
 import { usePlayer } from '../contexts/PlayerContext';
 import { useScrollMemory } from '../hooks/useScrollMemory';
+import { ShareButton } from '../components/ShareButton';
+import { ContentNotFound } from '../components/ContentNotFound';
+import { playlistPath, playlistTrackPath } from '../lib/shareLinks';
 
 export function SinglePlaylistView() {
   const { isPlaying, isLoading, togglePlay, currentTrackUrl, userLikes, toggleLike } = usePlayer();
-  const { id } = useParams();
-  const navigate = useNavigate();
-  const playlist = MUSIC_PLAYLISTS.find(p => p.id === Number(id));
+  const { slug } = useParams();
+  const isNumericParam = !!slug && /^\d+$/.test(slug);
+  const numericMatch = isNumericParam ? MUSIC_PLAYLISTS.find(p => p.id === Number(slug)) : undefined;
+  const playlist = MUSIC_PLAYLISTS.find(p => p.slug === slug);
   const scrollRef = useScrollMemory();
 
   const sponsor = playlist?.sponsor;
   const { isOpen: isSpotOpen, openSpot, closeSpot } = useSponsorSpot(sponsor);
 
-  if (!playlist) return null;
+  if (numericMatch) {
+    return <Navigate to={playlistPath(numericMatch.slug)} replace />;
+  }
+
+  if (!playlist) {
+    return <ContentNotFound sectionPath="/playlist" sectionLabel="Torna alle Playlist" />;
+  }
+
+  const shareTarget = {
+    path: playlistPath(playlist.slug),
+    title: playlist.title,
+    text: `Ascolta ${playlist.title} su Radio Amblè`,
+  };
 
   const songs = getPlaylistSongs(playlist.id);
   const listHasCurrent = songs.some(s => s.audioUrl === currentTrackUrl);
@@ -103,7 +119,7 @@ export function SinglePlaylistView() {
                     title: songs[0].title,
                     subtitle: playlist.title,
                     image: songs[0].imageUrl || playlist.imageUrl,
-                    href: `/playlist/${playlist.id}/song/0`,
+                    href: playlistTrackPath(playlist.slug, songs[0].slug),
                   } : undefined)}
                   className={`h-12 px-6 rounded-full bg-white text-black hover:bg-white/90 flex items-center gap-2 font-bold transition-all hover:scale-105 active:scale-95 shadow-lg text-sm shrink-0 ${listIsPlaying && !listIsLoading ? 'play-pulse' : ''}`}
                   aria-label={listIsLoading ? "Connessione in corso" : listIsPlaying ? "Pausa" : "Ascolta"}
@@ -111,6 +127,7 @@ export function SinglePlaylistView() {
                   <PlayButtonIcon playing={listIsPlaying} loading={listIsLoading} size={16} />
                   <span>{listIsPlaying ? 'PAUSA' : 'ASCOLTA'}</span>
                 </button>
+                <ShareButton target={shareTarget} variant="pill" />
               </div>
             </div>
           </div>
@@ -132,6 +149,8 @@ export function SinglePlaylistView() {
                 song={song}
                 index={i}
                 playlistId={playlist.id}
+                parentSlug={playlist.slug}
+                parentTitle={playlist.title}
                 playlistType="playlist"
                 isPlaying={isPlaying}
                 currentTrackUrl={currentTrackUrl}

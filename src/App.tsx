@@ -36,6 +36,17 @@ import { useSwipe, SwipeDir } from './hooks/useSwipe';
 import { useHeartBurst } from './components/HeartBurst';
 import { MiniPlayer } from './components/MiniPlayer';
 import { InstallBanner } from './components/InstallApp';
+import { ShareButton, useShare } from './components/ShareButton';
+import { ContentNotFound } from './components/ContentNotFound';
+import {
+  livePath,
+  setPath,
+  setTrackPath,
+  playlistPath,
+  playlistTrackPath,
+  podcastPath,
+  podcastEpisodePath,
+} from './lib/shareLinks';
 
 // ==========================================
 // VIEW IMPORTS (From src/views/)
@@ -178,7 +189,7 @@ function PlaylistView() {
                 seed={playlist.seed}
                 isFull={false}
                 index={idx}
-                onClick={() => navigate('/playlist/' + playlist.id)}
+                onClick={() => navigate(playlistPath(playlist.slug))}
                 isPlaylistCollage={!playlist.imageUrl}
                 spanClass="col-span-1"
               />
@@ -219,7 +230,7 @@ function PlaylistView() {
                     seed={playlist.seed}
                     isFull={false}
                     index={idx}
-                    onClick={() => navigate('/playlist/' + playlist.id)}
+                    onClick={() => navigate(playlistPath(playlist.slug))}
                     isPlaylistCollage={!playlist.imageUrl}
                     spanClass="col-span-1"
                   />
@@ -277,7 +288,7 @@ function PodcastView() {
                 seed={podcast.seed}
                 isFull={false}
                 index={idx}
-                onClick={() => navigate('/podcast/' + podcast.id)}
+                onClick={() => navigate(podcastPath(podcast.slug))}
                 spanClass="col-span-1"
               />
             );
@@ -317,7 +328,7 @@ function PodcastView() {
                     seed={podcast.seed}
                     isFull={false}
                     index={idx}
-                    onClick={() => navigate('/podcast/' + podcast.id)}
+                    onClick={() => navigate(podcastPath(podcast.slug))}
                     spanClass="col-span-1"
                   />
                 );
@@ -333,6 +344,7 @@ function PodcastView() {
 function DjSetView() {
   const { isPlaying, togglePlay, currentTrackUrl } = usePlayer();
   const navigate = useNavigate();
+  const { share, toast } = useShare();
   const [isDesktop, setIsDesktop] = useState(false);
   const scrollRef = useScrollMemory();
 
@@ -351,6 +363,7 @@ function DjSetView() {
     
     return {
       id: String(item.id),
+      slug: item.slug,
       type: 'image' as const,
       mediaUrl: item.imageUrl,
       aspectRatio,
@@ -360,11 +373,23 @@ function DjSetView() {
   });
 
   const handleActionClick = (item: any, actionType: string) => {
-    console.log(`Action triggered on item ${item.id}: ${actionType}`);
+    if (actionType === 'share') {
+      const slug = item.slug || DJSET_ITEMS.find(d => String(d.id) === String(item.id))?.slug;
+      if (slug) {
+        share({
+          path: setPath(slug),
+          title: item.title || 'DJ Set',
+          text: `Ascolta ${item.title || 'DJ Set'} su Radio Amblè`,
+        });
+      }
+    }
   };
 
   const handleCardClick = (item: any) => {
-    navigate('/djset/' + item.id);
+    const slug = item.slug || DJSET_ITEMS.find(d => String(d.id) === String(item.id))?.slug;
+    if (slug) {
+      navigate(setPath(slug));
+    }
   };
 
   return (
@@ -372,6 +397,7 @@ function DjSetView() {
       ref={scrollRef}
       className="absolute inset-0 z-30 w-full h-full min-h-full flex flex-col page-top-spacing overflow-y-auto bg-[#0a0a0a]"
     >
+      {toast}
       <div className="w-full max-w-[1600px] md:max-w-[90%] mx-auto px-6 sm:px-10 pb-44 md:pb-32 md:pl-[104px]">
         <div className="mb-4 flex flex-col text-left">
           <h1 className="font-space text-[24px] sm:text-[28px] text-white tracking-widest uppercase font-bold">
@@ -446,11 +472,13 @@ function ProgrammiView() {
                 index={idx}
                 onClick={() => {
                   if (prog.type === 'musiktalk') {
-                    navigate('/programmi/musik-talk');
+                    navigate(podcastPath('musik-talk'));
                   } else if (prog.type === 'podcast' && prog.targetId) {
-                    navigate(`/podcast/${prog.targetId}`);
+                    const found = PODCAST_ITEMS.find(p => p.id === prog.targetId);
+                    if (found) navigate(podcastPath(found.slug));
                   } else if (prog.type === 'djset' && prog.targetId) {
-                    navigate(`/djset/${prog.targetId}`);
+                    const found = DJSET_ITEMS.find(d => d.id === prog.targetId);
+                    if (found) navigate(setPath(found.slug));
                   }
                 }}
                 spanClass="col-span-1"
@@ -493,11 +521,13 @@ function ProgrammiView() {
                     index={idx}
                     onClick={() => {
                       if (prog.type === 'musiktalk') {
-                        navigate('/programmi/musik-talk');
+                        navigate(podcastPath('musik-talk'));
                       } else if (prog.type === 'podcast' && prog.targetId) {
-                        navigate(`/podcast/${prog.targetId}`);
+                        const found = PODCAST_ITEMS.find(p => p.id === prog.targetId);
+                        if (found) navigate(podcastPath(found.slug));
                       } else if (prog.type === 'djset' && prog.targetId) {
-                        navigate(`/djset/${prog.targetId}`);
+                        const found = DJSET_ITEMS.find(d => d.id === prog.targetId);
+                        if (found) navigate(setPath(found.slug));
                       }
                     }}
                     spanClass="col-span-1"
@@ -575,7 +605,7 @@ function MusikTalkView() {
                     title: MUSIK_TALK_EPISODES[0].title,
                     subtitle: 'Musik & Talk',
                     image: MUSIK_TALK_EPISODES[0].imageUrl || bgUrl,
-                    href: `/programmi/musik-talk/${MUSIK_TALK_EPISODES[0].id}`,
+                    href: podcastEpisodePath('musik-talk', MUSIK_TALK_EPISODES[0].slug),
                   } : undefined)}
                   className={`h-12 px-6 rounded-full bg-white text-black hover:bg-white/90 flex items-center gap-2 font-bold transition-all hover:scale-105 active:scale-95 shadow-lg text-sm shrink-0 ${listIsPlaying && !listIsLoading ? 'play-pulse' : ''}`}
                   aria-label={listIsLoading ? "Connessione in corso" : listIsPlaying ? "Pausa" : "Ascolta"}
@@ -583,6 +613,14 @@ function MusikTalkView() {
                   <PlayButtonIcon playing={listIsPlaying} loading={listIsLoading} size={16} />
                   <span>{listIsPlaying ? 'PAUSA' : 'ASCOLTA'}</span>
                 </button>
+                <ShareButton
+                  target={{
+                    path: podcastPath('musik-talk'),
+                    title: 'Musik & Talk',
+                    text: 'Ascolta Musik & Talk su Radio Amblè',
+                  }}
+                  variant="pill"
+                />
               </div>
             </div>
           </div>
@@ -604,6 +642,8 @@ function MusikTalkView() {
                 song={song}
                 index={i}
                 playlistId={5}
+                parentSlug="musik-talk"
+                parentTitle="Musik & Talk"
                 playlistType="musiktalk"
                 isPlaying={isPlaying}
                 currentTrackUrl={currentTrackUrl}
@@ -625,12 +665,12 @@ function MusikTalkView() {
 function SingleMusikTalkEpisodeView() {
   const { isPlaying, isLoading, togglePlay, playTrack, userLikes, toggleLike, currentTrackUrl } = usePlayer();
   const playerCardRef = usePlayerHeightObserver<HTMLDivElement>();
-  const { id } = useParams();
+  const { episodeSlug } = useParams();
   const navigate = useNavigate();
-  const location = useLocation();
+  const { share, toast } = useShare();
 
-  const epIndex = MUSIK_TALK_EPISODES.findIndex(ep => ep.id === Number(id));
-  const ep = MUSIK_TALK_EPISODES[epIndex];
+  const epIndex = MUSIK_TALK_EPISODES.findIndex(ep => ep.slug === episodeSlug);
+  const ep = epIndex !== -1 ? MUSIK_TALK_EPISODES[epIndex] : undefined;
 
   const sponsor = ep?.sponsor;
   const { isOpen: isSpotOpen, openSpot, closeSpot } = useSponsorSpot(sponsor);
@@ -642,17 +682,25 @@ function SingleMusikTalkEpisodeView() {
   const trackIsPlaying = isPlaying && currentTrackUrl === epAudio;
   const trackIsLoading = isLoading && currentTrackUrl === epAudio;
 
+  const currentHref = ep ? podcastEpisodePath('musik-talk', ep.slug) : '';
+
   const epMeta = ep ? {
     title: ep.title,
     subtitle: ep.author || 'Musik & Talk',
     image: bgUrl,
-    href: location.pathname,
+    href: currentHref,
   } : undefined;
+
+  const shareTarget = ep ? {
+    path: currentHref,
+    title: `${ep.title} – Musik & Talk`,
+    text: `Ascolta ${ep.title} su Radio Amblè`,
+  } : null;
 
   const goToPrev = () => {
     if (epIndex > 0) {
       const prevEp = MUSIK_TALK_EPISODES[epIndex - 1];
-      const prevHref = `/programmi/musik-talk/${prevEp.id}`;
+      const prevHref = podcastEpisodePath('musik-talk', prevEp.slug);
       playTrack(prevEp.audioUrl, {
         title: prevEp.title,
         subtitle: prevEp.author || 'Musik & Talk',
@@ -664,9 +712,9 @@ function SingleMusikTalkEpisodeView() {
   };
 
   const goToNext = () => {
-    if (epIndex < MUSIK_TALK_EPISODES.length - 1) {
+    if (epIndex >= 0 && epIndex < MUSIK_TALK_EPISODES.length - 1) {
       const nextEp = MUSIK_TALK_EPISODES[epIndex + 1];
-      const nextHref = `/programmi/musik-talk/${nextEp.id}`;
+      const nextHref = podcastEpisodePath('musik-talk', nextEp.slug);
       playTrack(nextEp.audioUrl, {
         title: nextEp.title,
         subtitle: nextEp.author || 'Musik & Talk',
@@ -674,18 +722,6 @@ function SingleMusikTalkEpisodeView() {
         href: nextHref,
       });
       navigate(nextHref, { replace: true });
-    }
-  };
-
-  const share = () => {
-    if (!ep) return;
-    if (navigator.share) {
-      navigator.share({ title: ep.title, url: window.location.href })
-        .catch(e => {
-          if (e.name !== 'AbortError') console.error("Share failed", e);
-        });
-    } else if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(window.location.href).catch(() => {});
     }
   };
 
@@ -701,7 +737,11 @@ function SingleMusikTalkEpisodeView() {
       heart.show(x, y);
     },
   }, isTouch);
-  const playerSwipeRef = useSwipe<HTMLDivElement>({ onLongPress: share }, isTouch);
+  const playerSwipeRef = useSwipe<HTMLDivElement>({
+    onLongPress: () => {
+      if (shareTarget) share(shareTarget);
+    },
+  }, isTouch);
 
   useEffect(() => {
     if (epAudio && currentTrackUrl !== epAudio) {
@@ -710,7 +750,14 @@ function SingleMusikTalkEpisodeView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [epAudio]);
 
-  if (!ep) return null;
+  if (!ep || !shareTarget) {
+    return (
+      <ContentNotFound
+        sectionPath={podcastPath('musik-talk')}
+        sectionLabel="Torna a Musik & Talk"
+      />
+    );
+  }
 
   return (
     <motion.main
@@ -718,6 +765,7 @@ function SingleMusikTalkEpisodeView() {
       className="relative z-30 w-full h-full min-h-full bg-[#0a0a0a] overflow-hidden"
     >
       {heart.layer}
+      {toast}
       {/* Level 3: Scoped Full-Page Background */}
       <PageBackground 
         type={sponsor ? sponsor.backgroundType : bgUrl ? 'image' : 'neutral'}
@@ -797,13 +845,7 @@ function SingleMusikTalkEpisodeView() {
                 </button>
               </div>
 
-              <button 
-                className="p-2 text-white/80 transition-transform hover:scale-110 flex items-center justify-center"
-                aria-label="Share"
-                onClick={share}
-              >
-                <Share2 size={22} strokeWidth={1} />
-              </button>
+              <ShareButton target={shareTarget} />
             </div>
           </div>
         </div>
@@ -815,20 +857,16 @@ function SingleMusikTalkEpisodeView() {
 function HomeView({ homeConfig }: { homeConfig: HomepageConfig }) {
   const { isPlaying, isLoading, userLikes, togglePlay, toggleLike, currentTrackUrl, streamUrl } = usePlayer();
   const playerCardRef = usePlayerHeightObserver<HTMLDivElement>();
+  const { share, toast } = useShare();
   const itemId = 'radio-amble-live';
   const isLiked = userLikes?.includes(itemId) || false;
   const isStreamPlaying = isPlaying && (currentTrackUrl === streamUrl || currentTrackUrl === null);
   const isStreamLoading = isLoading && (currentTrackUrl === streamUrl || currentTrackUrl === null);
 
-  const share = () => {
-    if (navigator.share) {
-      navigator.share({ title: 'Radio Amblè Live', url: window.location.href })
-        .catch(e => {
-          if (e.name !== 'AbortError') console.error("Share failed", e);
-        });
-    } else if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(window.location.href).catch(() => {});
-    }
+  const liveShareTarget = {
+    path: livePath(),
+    title: 'Radio Amblè – in diretta',
+    text: 'Ascolta Radio Amblè in diretta',
   };
 
   const isTouch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
@@ -839,7 +877,7 @@ function HomeView({ homeConfig }: { homeConfig: HomepageConfig }) {
       heart.show(x, y);
     },
   }, isTouch);
-  const playerSwipeRef = useSwipe<HTMLDivElement>({ onLongPress: share }, isTouch);
+  const playerSwipeRef = useSwipe<HTMLDivElement>({ onLongPress: () => share(liveShareTarget) }, isTouch);
 
   return (
     <motion.main
@@ -847,6 +885,7 @@ function HomeView({ homeConfig }: { homeConfig: HomepageConfig }) {
       className="home-main relative z-10 w-full h-full flex flex-col items-center overflow-hidden bg-transparent"
     >
       {heart.layer}
+      {toast}
       {/* The Player Box in normal flex flow */}
       <div className="relative z-10 w-full max-w-[500px] h-full flex flex-col justify-end pt-16 sm:pt-20 pb-2 md:pb-6 px-6 overflow-hidden mx-auto pointer-events-auto">
         <div className="flex-1 min-h-[10px]" />
@@ -900,19 +939,69 @@ function HomeView({ homeConfig }: { homeConfig: HomepageConfig }) {
                 </button>
               </div>
 
-              <button 
-                className="p-2 text-white/80 transition-transform hover:scale-110 flex items-center justify-center"
-                aria-label="Share"
-                onClick={share}
-              >
-                <Share2 size={22} strokeWidth={1} />
-              </button>
+              <ShareButton target={liveShareTarget} />
             </div>
           </div>
         </div>
       </div>
     </motion.main>
   );
+}
+
+function LegacyDjSetRedirect() {
+  const { id } = useParams();
+  const found = DJSET_ITEMS.find(d => d.id === Number(id) || d.slug === id);
+  if (found) return <Navigate to={setPath(found.slug)} replace />;
+  return <ContentNotFound sectionPath="/set" sectionLabel="Torna ai DJ Set" />;
+}
+
+function LegacyDjSetTrackRedirect() {
+  const { id, songIndex } = useParams();
+  const set = DJSET_ITEMS.find(d => d.id === Number(id) || d.slug === id);
+  const songs = set ? getDjSetSongs(set.id) : [];
+  const song = songs[Number(songIndex)];
+  if (set && song) return <Navigate to={setTrackPath(set.slug, song.slug)} replace />;
+  return (
+    <ContentNotFound
+      sectionPath={set ? setPath(set.slug) : '/set'}
+      sectionLabel={set ? `Torna a ${set.title}` : 'Torna ai DJ Set'}
+    />
+  );
+}
+
+function LegacyPlaylistTrackRedirect() {
+  const { id, songIndex } = useParams();
+  const pl = MUSIC_PLAYLISTS.find(p => p.id === Number(id) || p.slug === id);
+  const songs = pl ? getPlaylistSongs(pl.id) : [];
+  const song = songs[Number(songIndex)];
+  if (pl && song) return <Navigate to={playlistTrackPath(pl.slug, song.slug)} replace />;
+  return (
+    <ContentNotFound
+      sectionPath={pl ? playlistPath(pl.slug) : '/playlist'}
+      sectionLabel={pl ? `Torna a ${pl.title}` : 'Torna alle Playlist'}
+    />
+  );
+}
+
+function LegacyPodcastTrackRedirect() {
+  const { id, songIndex } = useParams();
+  const pod = PODCAST_ITEMS.find(p => p.id === Number(id) || p.slug === id);
+  const songs = pod ? getPodcastSongs(pod.id) : [];
+  const song = songs[Number(songIndex)];
+  if (pod && song) return <Navigate to={podcastEpisodePath(pod.slug, song.slug)} replace />;
+  return (
+    <ContentNotFound
+      sectionPath={pod ? podcastPath(pod.slug) : '/podcast'}
+      sectionLabel={pod ? `Torna a ${pod.title}` : 'Torna ai Podcast'}
+    />
+  );
+}
+
+function LegacyMusikTalkEpisodeRedirect() {
+  const { id } = useParams();
+  const ep = MUSIK_TALK_EPISODES.find(e => e.id === Number(id) || e.slug === id);
+  if (ep) return <Navigate to={podcastEpisodePath('musik-talk', ep.slug)} replace />;
+  return <ContentNotFound sectionPath={podcastPath('musik-talk')} sectionLabel="Torna a Musik & Talk" />;
 }
 
   function AppContent() {
@@ -963,7 +1052,7 @@ function HomeView({ homeConfig }: { homeConfig: HomepageConfig }) {
       setIsScrolled(scrollTop > 20);
 
       // If we are on the homepage, always show the header
-      if (location.pathname === '/') {
+      if (location.pathname === '/' || location.pathname === '/live') {
         setShowHeader(true);
         return;
       }
@@ -995,14 +1084,18 @@ function HomeView({ homeConfig }: { homeConfig: HomepageConfig }) {
     }
   }, [location.pathname]);
 
-  const SECTIONS = ['/', '/playlist', '/podcast', '/djset', '/programmi'];
-  const getDepth = (path: string) => path === '/' ? 0 : path.split('/').filter(Boolean).length;
+  const SECTIONS = ['/', '/playlist', '/podcast', '/set', '/programmi'];
+  const normalizeSection = (path: string) => (path === '/live' ? '/' : path);
+  const getDepth = (path: string) => {
+    const normalized = normalizeSection(path);
+    return normalized === '/' ? 0 : normalized.split('/').filter(Boolean).length;
+  };
   const prevPathRef = useRef(location.pathname);
   const directionRef = useRef(1);
 
   if (prevPathRef.current !== location.pathname) {
-    const prevIdx = SECTIONS.indexOf(prevPathRef.current);
-    const currIdx = SECTIONS.indexOf(location.pathname);
+    const prevIdx = SECTIONS.indexOf(normalizeSection(prevPathRef.current));
+    const currIdx = SECTIONS.indexOf(normalizeSection(location.pathname));
     if (prevIdx !== -1 && currIdx !== -1) {
       directionRef.current = currIdx > prevIdx ? 1 : -1;
     } else {
@@ -1015,42 +1108,30 @@ function HomeView({ homeConfig }: { homeConfig: HomepageConfig }) {
   }
   
   const direction = directionRef.current;
-  const isHome = location.pathname === '/';
+  const isHome = location.pathname === '/' || location.pathname === '/live';
 
   const handleBack = () => {
-    const path = location.pathname;
-    
-    if (path.includes('/song/')) {
-      const parentPath = path.substring(0, path.indexOf('/song/'));
-      navigate(parentPath);
-    } else if (path.startsWith('/programmi/musik-talk/')) {
-      navigate('/programmi/musik-talk');
-    } else if (path === '/programmi/musik-talk') {
-      navigate('/programmi');
-    } else if (path.startsWith('/playlist/')) {
-      navigate('/playlist');
-    } else if (path.startsWith('/podcast/')) {
-      navigate('/podcast');
-    } else if (path.startsWith('/djset/')) {
-      navigate('/djset');
-    } else if (path === '/playlist' || path === '/podcast' || path === '/djset' || path === '/programmi') {
+    const segments = location.pathname.split('/').filter(Boolean);
+    if (segments.length >= 3 && ['set', 'playlist', 'podcast'].includes(segments[0])) {
+      navigate(`/${segments[0]}/${segments[1]}`);
+    } else if (segments.length === 2 && ['set', 'playlist', 'podcast'].includes(segments[0])) {
+      navigate(`/${segments[0]}`);
+    } else if (segments.length === 1 && ['set', 'playlist', 'podcast', 'programmi'].includes(segments[0])) {
       navigate('/');
+    } else if (window.history.length > 1) {
+      navigate(-1);
     } else {
-      if (window.history.length > 1) {
-        navigate(-1);
-      } else {
-        navigate('/');
-      }
+      navigate('/');
     }
   };
 
   const isTouch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
   const isTrackPage = (p: string) =>
-    p.includes('/song/') || /^\/programmi\/musik-talk\/[^/]+$/.test(p);
+    /^\/(set|playlist|podcast)\/[^/]+\/[^/]+\/?$/.test(p);
 
   const handleSwipe = (dir: SwipeDir) => {
     const path = location.pathname;
-    const i = SECTIONS.indexOf(path);
+    const i = SECTIONS.indexOf(normalizeSection(path));
     if (i !== -1) {
       if (dir === 'left' && i < SECTIONS.length - 1) navigate(SECTIONS[i + 1]);
       if (dir === 'right' && i > 0) navigate(SECTIONS[i - 1]);
@@ -1065,11 +1146,20 @@ function HomeView({ homeConfig }: { homeConfig: HomepageConfig }) {
 
   const swipeRef = useSwipe<HTMLDivElement>({ onSwipe: handleSwipe }, isTouch);
 
-  const isLiveOnHome = location.pathname === '/' && (currentTrackUrl === streamUrl || currentTrackUrl === null);
+  const isLiveOnHome = isHome && (currentTrackUrl === streamUrl || currentTrackUrl === null);
   const miniVisible = !!nowPlaying && !!currentTrackUrl
     && location.pathname !== nowPlaying.href
     && !isLiveOnHome
     && !location.pathname.startsWith('/admin');
+
+  const getRouteMotionKey = (pathname: string) => {
+    if (pathname === '/' || pathname === '/live') return '/';
+    const segments = pathname.split('/').filter(Boolean);
+    if (segments.length === 3 && ['set', 'playlist', 'podcast'].includes(segments[0])) {
+      return `/${segments[0]}/${segments[1]}/track`;
+    }
+    return pathname;
+  };
 
   return (
     <div 
@@ -1114,13 +1204,13 @@ function HomeView({ homeConfig }: { homeConfig: HomepageConfig }) {
             <Radio 
               size={20} 
               className={`transition-all duration-300 ${
-                location.pathname === '/' 
+                isHome 
                   ? 'stroke-[2.5px] text-white scale-110' 
                   : 'stroke-[1.5px] text-white/40 group-hover:text-white/80 group-hover:scale-105'
               }`} 
             />
             <span className={`text-[8px] font-sans tracking-widest mt-1.5 font-black transition-colors ${
-              location.pathname === '/' ? 'text-white' : 'text-white/30 group-hover:text-white/60'
+              isHome ? 'text-white' : 'text-white/30 group-hover:text-white/60'
             }`}>LIVE</span>
           </button>
 
@@ -1164,20 +1254,20 @@ function HomeView({ homeConfig }: { homeConfig: HomepageConfig }) {
 
           {/* DJ SET button */}
           <button 
-            onClick={() => navigate('/djset')}
+            onClick={() => navigate('/set')}
             className="relative flex flex-col items-center justify-center group py-2 cursor-pointer"
             title="DJ Set"
           >
             <Disc3 
               size={20} 
               className={`transition-all duration-300 ${
-                location.pathname.startsWith('/djset') 
+                location.pathname.startsWith('/set') 
                   ? 'stroke-[2.5px] text-white scale-110' 
                   : 'stroke-[1.5px] text-white/40 group-hover:text-white/80 group-hover:scale-105'
               }`} 
             />
             <span className={`text-[8px] font-sans tracking-widest mt-1.5 font-black transition-colors ${
-              location.pathname.startsWith('/djset') ? 'text-white' : 'text-white/30 group-hover:text-white/60'
+              location.pathname.startsWith('/set') ? 'text-white' : 'text-white/30 group-hover:text-white/60'
             }`}>DJ SET</span>
           </button>
 
@@ -1227,7 +1317,7 @@ function HomeView({ homeConfig }: { homeConfig: HomepageConfig }) {
       <main className="flex-1 w-full min-h-0 relative overflow-hidden flex flex-col items-center z-10">
         <AnimatePresence custom={direction}>
           <motion.div
-            key={location.pathname.includes('/song/') ? location.pathname.substring(0, location.pathname.lastIndexOf('/song/')) + '/song' : location.pathname}
+            key={getRouteMotionKey(location.pathname)}
             custom={direction}
             variants={{
               initial: (dir) => ({
@@ -1251,20 +1341,35 @@ function HomeView({ homeConfig }: { homeConfig: HomepageConfig }) {
           >
             <Routes location={location}>
               <Route path="/" element={<HomeView homeConfig={homeConfig} />} />
+              <Route path="/live" element={<HomeView homeConfig={homeConfig} />} />
+
+              <Route path="/set" element={<DjSetView />} />
+              <Route path="/set/:setSlug" element={<SingleDjSetView />} />
+              <Route path="/set/:setSlug/:trackSlug" element={<SingleDjSetTrackView />} />
+
               <Route path="/playlist" element={<PlaylistView />} />
-              <Route path="/playlist/:id" element={<SinglePlaylistView />} />
-              <Route path="/playlist/:id/song/:songIndex" element={<SingleSongView />} />
+              <Route path="/playlist/:slug" element={<SinglePlaylistView />} />
+              <Route path="/playlist/:slug/:trackSlug" element={<SingleSongView />} />
+
               <Route path="/podcast" element={<PodcastView />} />
-              <Route path="/podcast/:id" element={<SinglePodcastView />} />
-              <Route path="/podcast/:id/song/:songIndex" element={<SinglePodcastEpisodeView />} />
-              <Route path="/djset" element={<DjSetView />} />
-              <Route path="/djset/:id" element={<SingleDjSetView />} />
-              <Route path="/djset/:id/song/:songIndex" element={<SingleDjSetTrackView />} />
+              <Route path="/podcast/musik-talk" element={<MusikTalkView />} />
+              <Route path="/podcast/musik-talk/:episodeSlug" element={<SingleMusikTalkEpisodeView />} />
+              <Route path="/podcast/:slug" element={<SinglePodcastView />} />
+              <Route path="/podcast/:slug/:episodeSlug" element={<SinglePodcastEpisodeView />} />
+
               <Route path="/programmi" element={<ProgrammiView />} />
-              <Route path="/programmi/musik-talk" element={<MusikTalkView />} />
-              <Route path="/programmi/musik-talk/:id" element={<SingleMusikTalkEpisodeView />} />
               <Route path="/explore" element={<ExploreView />} />
               <Route path="/profile" element={<ProfilePage />} />
+
+              {/* Legacy URL redirects */}
+              <Route path="/djset" element={<Navigate to="/set" replace />} />
+              <Route path="/djset/:id" element={<LegacyDjSetRedirect />} />
+              <Route path="/djset/:id/song/:songIndex" element={<LegacyDjSetTrackRedirect />} />
+              <Route path="/playlist/:id/song/:songIndex" element={<LegacyPlaylistTrackRedirect />} />
+              <Route path="/podcast/:id/song/:songIndex" element={<LegacyPodcastTrackRedirect />} />
+              <Route path="/programmi/musik-talk" element={<Navigate to="/podcast/musik-talk" replace />} />
+              <Route path="/programmi/musik-talk/:id" element={<LegacyMusikTalkEpisodeRedirect />} />
+
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </motion.div>
@@ -1327,10 +1432,10 @@ function HomeView({ homeConfig }: { homeConfig: HomepageConfig }) {
         }`}>
           <button 
             onClick={() => navigate('/')}
-            className={`flex flex-col items-center justify-center w-12 h-12 transition-all cursor-pointer ${location.pathname === '/' ? 'text-white scale-110' : 'text-white/40 hover:text-white/70'}`}
+            className={`flex flex-col items-center justify-center w-12 h-12 transition-all cursor-pointer ${isHome ? 'text-white scale-110' : 'text-white/40 hover:text-white/70'}`}
           >
-            <Radio size={18} className={location.pathname === '/' ? 'stroke-[2px] text-white' : 'stroke-[1.5px]'} />
-            <span className={`text-[8px] font-sans tracking-wider mt-1 font-bold ${location.pathname === '/' ? 'text-white' : 'text-white/40'}`}>LIVE</span>
+            <Radio size={18} className={isHome ? 'stroke-[2px] text-white' : 'stroke-[1.5px]'} />
+            <span className={`text-[8px] font-sans tracking-wider mt-1 font-bold ${isHome ? 'text-white' : 'text-white/40'}`}>LIVE</span>
           </button>
 
           <button 
@@ -1350,11 +1455,11 @@ function HomeView({ homeConfig }: { homeConfig: HomepageConfig }) {
           </button>
 
           <button 
-            onClick={() => navigate('/djset')}
-            className={`flex flex-col items-center justify-center w-12 h-12 transition-all cursor-pointer ${location.pathname.startsWith('/djset') ? 'text-white scale-110' : 'text-white/40 hover:text-white/70'}`}
+            onClick={() => navigate('/set')}
+            className={`flex flex-col items-center justify-center w-12 h-12 transition-all cursor-pointer ${location.pathname.startsWith('/set') ? 'text-white scale-110' : 'text-white/40 hover:text-white/70'}`}
           >
-            <Disc3 size={18} className={location.pathname.startsWith('/djset') ? 'stroke-[2px] text-white' : 'stroke-[1.5px]'} />
-            <span className={`text-[8px] font-sans tracking-wider mt-1 font-bold ${location.pathname.startsWith('/djset') ? 'text-white' : 'text-white/40'}`}>DJ SET</span>
+            <Disc3 size={18} className={location.pathname.startsWith('/set') ? 'stroke-[2px] text-white' : 'stroke-[1.5px]'} />
+            <span className={`text-[8px] font-sans tracking-wider mt-1 font-bold ${location.pathname.startsWith('/set') ? 'text-white' : 'text-white/40'}`}>DJ SET</span>
           </button>
 
           <button 

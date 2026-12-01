@@ -15,10 +15,12 @@ import {
   ArrowRight, 
   Sparkles 
 } from 'lucide-react';
-import { DJSET_ITEMS, MOCK_SONGS, getDjSetSongs } from '../data/djsets';
-import { MUSIC_PLAYLISTS, PODCAST_ITEMS } from '../data/podcasts';
+import { DJSET_ITEMS, getDjSetSongs } from '../data/djsets';
+import { MUSIC_PLAYLISTS, PODCAST_ITEMS, getPlaylistSongs, getPodcastSongs } from '../data/podcasts';
+import { MUSIK_TALK_EPISODES } from '../data/shows';
 import { usePlayer } from '../contexts/PlayerContext';
 import { InstallButton } from './InstallApp';
+import { livePath, playlistTrackPath, podcastEpisodePath, setTrackPath } from '../lib/shareLinks';
 
 // Beautiful selection of music avatars for quick signups and guest accounts
 const PRESET_AVATARS = [
@@ -160,39 +162,55 @@ export function ProfilePage({ userLikes: propUserLikes, toggleLike: propToggleLi
         title: 'Radio Amblè - Diretta Live',
         under: 'Streaming radio in diretta 24/7',
         icon: <Sparkles size={16} className="text-[#ff4646]" />,
-        path: '/',
+        path: livePath(),
         typeLabel: 'DIRETTA'
       };
     }
 
     const parts = itemId.split(':');
-    if (parts.length < 3) return null;
     const type = parts[0];
+
+    if (type === 'musiktalk_ep' && parts.length >= 2) {
+      const epId = Number(parts[1]);
+      const ep = MUSIK_TALK_EPISODES.find(e => e.id === epId);
+      if (!ep) return null;
+      return {
+        title: ep.title,
+        under: `Musik & Talk • ${ep.author}`,
+        icon: <Mic size={16} className="text-emerald-400" />,
+        path: podcastEpisodePath('musik-talk', ep.slug),
+        typeLabel: 'PODCAST'
+      };
+    }
+
+    if (parts.length < 3) return null;
     const parentId = Number(parts[1]);
     const songIndex = Number(parts[2]);
 
     if (type === 'playlist_song') {
       const playlist = MUSIC_PLAYLISTS.find(p => p.id === parentId);
-      const song = MOCK_SONGS[songIndex];
+      const songs = playlist ? getPlaylistSongs(parentId) : [];
+      const song = songs[songIndex];
       if (!playlist || !song) return null;
       return {
         title: song.title,
         under: `${playlist.title} • ${playlist.author}`,
         icon: <Music size={16} className="text-yellow-400" />,
-        path: `/playlist/${parentId}/song/${songIndex}`,
+        path: playlistTrackPath(playlist.slug, song.slug),
         typeLabel: 'PLAYLIST'
       };
     }
 
     if (type === 'podcast_episode') {
       const podcast = PODCAST_ITEMS.find(p => p.id === parentId);
-      const song = MOCK_SONGS[songIndex];
+      const songs = podcast ? getPodcastSongs(parentId) : [];
+      const song = songs[songIndex];
       if (!podcast || !song) return null;
       return {
         title: song.title,
         under: `${podcast.title} • ${podcast.author}`,
         icon: <Mic size={16} className="text-emerald-400" />,
-        path: `/podcast/${parentId}/song/${songIndex}`,
+        path: podcastEpisodePath(podcast.slug, song.slug),
         typeLabel: 'PODCAST'
       };
     }
@@ -206,7 +224,7 @@ export function ProfilePage({ userLikes: propUserLikes, toggleLike: propToggleLi
         title: song.title,
         under: `${djset.title} • ${djset.author}`,
         icon: <Disc3 size={16} className="text-pink-400" />,
-        path: `/djset/${parentId}/song/${songIndex}`,
+        path: setTrackPath(djset.slug, song.slug),
         typeLabel: 'DJ SET'
       };
     }

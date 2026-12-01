@@ -19,6 +19,7 @@ import { ProgramItem, MusikTalkEpisode } from '../types';
 export const PROGRAMMI_ITEMS: ProgramItem[] = [
   {
     id: 1,
+    slug: 'scheggia-impazzita',
     title: 'Scheggia Impazzita',
     author: 'Stiv Tirella',
     time: 'Ogni Lunedì • 18:00 - 19:30',
@@ -30,6 +31,7 @@ export const PROGRAMMI_ITEMS: ProgramItem[] = [
   },
   {
     id: 5,
+    slug: 'musik-talk',
     title: 'Musik & Talk',
     author: 'Francesco Farfa, Ricky le Roy & guests',
     time: 'Mensile • Esclusivo',
@@ -44,6 +46,7 @@ export const PROGRAMMI_ITEMS: ProgramItem[] = [
 export const MUSIK_TALK_EPISODES: MusikTalkEpisode[] = [
   {
     id: 1,
+    slug: 'music-e-talk-francesco-farfa',
     title: "Music&Talk - Francesco Farfa",
     imageUrl: "https://radioamble-cdn.b-cdn.net/Musik%20%26%20Talk/Copia%20di%20francesco%20farfa%20(14).jpg",
     audioUrl: "https://radioamble-cdn.b-cdn.net/Musik%20%26%20Talk/Music%26Talk%20-%20%231%20Francesco%20Farfa%20.mp3",
@@ -53,6 +56,7 @@ export const MUSIK_TALK_EPISODES: MusikTalkEpisode[] = [
   },
   {
     id: 2,
+    slug: 'music-e-talk-alex-neri',
     title: "Music&Talk - Alex Neri",
     imageUrl: "https://radioamble-cdn.b-cdn.net/Musik%20%26%20Talk/post%20animato%20musik%26talk%20%20(10).jpg",
     audioUrl: "https://radioamble-cdn.b-cdn.net/Musik%20%26%20Talk/Music%26Talk%20-%20%232%20Alex%20Neri%20.mp3",
@@ -62,6 +66,7 @@ export const MUSIK_TALK_EPISODES: MusikTalkEpisode[] = [
   },
   {
     id: 3,
+    slug: 'music-e-talk-ricky-le-roy-e-luca-pechino',
     title: "Music&Talk - Ricky le Roy & Luca Pechino",
     imageUrl: "https://radioamble-cdn.b-cdn.net/Musik%20%26%20Talk/post%20animato%20musik%26talk%20%20(9).jpg",
     audioUrl: "https://radioamble-cdn.b-cdn.net/Musik%20%26%20Talk/Music%26Talk%20-%20%233%20Ricky%20le%20Roy%20%26%20Luca%20Pechino.mp3",
@@ -71,6 +76,7 @@ export const MUSIK_TALK_EPISODES: MusikTalkEpisode[] = [
   },
   {
     id: 4,
+    slug: 'music-e-talk-slowaxx',
     title: "Music&Talk - Slowaxx",
     imageUrl: "https://radioamble-cdn.b-cdn.net/Musik%20%26%20Talk/Copia%20di%20francesco%20farfa%20(15).jpg",
     audioUrl: "https://radioamble-cdn.b-cdn.net/Musik%20%26%20Talk/Music%26Talk%20-%20%234%20Slowaxx.mp3",
@@ -80,6 +86,7 @@ export const MUSIK_TALK_EPISODES: MusikTalkEpisode[] = [
   },
   {
     id: 5,
+    slug: 'music-e-talk-thomas-t',
     title: "Music&Talk - Thomas T.",
     imageUrl: "https://radioamble-cdn.b-cdn.net/Musik%20%26%20Talk/Copia%20di%20francesco%20farfa%20(17).jpg",
     audioUrl: "https://radioamble-cdn.b-cdn.net/Musik%20%26%20Talk/Music%26Talk%20-%20%235%20Thomas%20T.%20pres.%20Ottanio.mp3",
@@ -89,6 +96,7 @@ export const MUSIK_TALK_EPISODES: MusikTalkEpisode[] = [
   },
   {
     id: 6,
+    slug: 'music-e-talk-albi-scotti',
     title: "Music&Talk - Albi Scotti",
     imageUrl: "https://radioamble-cdn.b-cdn.net/Musik%20%26%20Talk/post%20animato%20musik%26talk%20%20(8).jpg",
     audioUrl: "https://radioamble-cdn.b-cdn.net/Musik%20%26%20Talk/Music%26Talk%20-%20%236%20Albi%20Scotti.mp3",

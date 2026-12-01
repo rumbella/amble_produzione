@@ -1,9 +1,8 @@
 import React from 'react';
-import { useParams, useNavigate } from 'react-router';
+import { useParams, Navigate } from 'react-router';
 import { motion } from 'motion/react';
 import { ChevronRight } from 'lucide-react';
-import { PODCAST_ITEMS } from '../data/podcasts';
-import { getPodcastSongs } from '../data/podcasts';
+import { PODCAST_ITEMS, getPodcastSongs } from '../data/podcasts';
 import { PageBackground } from '../components/PageBackground';
 import { SponsorMarquee } from '../components/SponsorMarquee';
 import { SponsorSpotModal, useSponsorSpot } from '../components/SponsorSpotModal';
@@ -11,19 +10,35 @@ import SongRowItem from '../components/SongRowItem';
 import { PlayButtonIcon } from '../components/PlayButtonIcon';
 import { usePlayer } from '../contexts/PlayerContext';
 import { useScrollMemory } from '../hooks/useScrollMemory';
+import { ShareButton } from '../components/ShareButton';
+import { ContentNotFound } from '../components/ContentNotFound';
+import { podcastPath, podcastEpisodePath } from '../lib/shareLinks';
 
 export function SinglePodcastView() {
   const { isPlaying, isLoading, togglePlay, currentTrackUrl, userLikes, toggleLike } = usePlayer();
-  const { id } = useParams();
-  const navigate = useNavigate();
-  const playlist = PODCAST_ITEMS.find(p => p.id === Number(id));
-  const songsList = getPodcastSongs(Number(id));
+  const { slug } = useParams();
+  const isNumericParam = !!slug && /^\d+$/.test(slug);
+  const numericMatch = isNumericParam ? PODCAST_ITEMS.find(p => p.id === Number(slug)) : undefined;
+  const playlist = PODCAST_ITEMS.find(p => p.slug === slug);
+  const songsList = playlist ? getPodcastSongs(playlist.id) : [];
   const scrollRef = useScrollMemory();
 
   const sponsor = playlist?.sponsor;
   const { isOpen: isSpotOpen, openSpot, closeSpot } = useSponsorSpot(sponsor);
 
-  if (!playlist) return null;
+  if (numericMatch) {
+    return <Navigate to={podcastPath(numericMatch.slug)} replace />;
+  }
+
+  if (!playlist) {
+    return <ContentNotFound sectionPath="/podcast" sectionLabel="Torna ai Podcast" />;
+  }
+
+  const shareTarget = {
+    path: podcastPath(playlist.slug),
+    title: playlist.title,
+    text: `Ascolta ${playlist.title} su Radio Amblè`,
+  };
 
   const listHasCurrent = songsList.some(s => s.audioUrl === currentTrackUrl);
   const listIsPlaying = isPlaying && listHasCurrent;
@@ -104,7 +119,7 @@ export function SinglePodcastView() {
                     title: songsList[0].title,
                     subtitle: playlist.title,
                     image: songsList[0].imageUrl || playlist.imageUrl,
-                    href: `/podcast/${playlist.id}/song/0`,
+                    href: podcastEpisodePath(playlist.slug, songsList[0].slug),
                   } : undefined)}
                   className={`h-12 px-6 rounded-full bg-white text-black hover:bg-white/90 flex items-center gap-2 font-bold transition-all hover:scale-105 active:scale-95 shadow-lg text-sm shrink-0 ${listIsPlaying && !listIsLoading ? 'play-pulse' : ''}`}
                   aria-label={listIsLoading ? "Connessione in corso" : listIsPlaying ? "Pausa" : "Ascolta l'ultima puntata"}
@@ -112,6 +127,7 @@ export function SinglePodcastView() {
                   <PlayButtonIcon playing={listIsPlaying} loading={listIsLoading} size={16} />
                   <span>{listIsPlaying ? 'PAUSA' : "ASCOLTA L'ULTIMA PUNTATA"}</span>
                 </button>
+                <ShareButton target={shareTarget} variant="pill" />
               </div>
             </div>
           </div>
@@ -133,6 +149,8 @@ export function SinglePodcastView() {
                 song={song}
                 index={i}
                 playlistId={playlist.id}
+                parentSlug={playlist.slug}
+                parentTitle={playlist.title}
                 playlistType="podcast"
                 isPlaying={isPlaying}
                 currentTrackUrl={currentTrackUrl}

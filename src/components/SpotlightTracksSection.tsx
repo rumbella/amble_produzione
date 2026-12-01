@@ -1,6 +1,7 @@
 import React from 'react';
 import { usePlayer } from '../contexts/PlayerContext';
 import type { NowPlaying } from './MiniPlayer';
+import { ShareButton } from './ShareButton';
 
 export interface SpotlightTracksSectionProps {
   title?: string;
@@ -69,7 +70,7 @@ export function SpotlightTracksSection({
           return (
             <div
               key={i}
-              onClick={() => togglePlay(trackAudio, { title: track.title, subtitle: track.artist, image: trackImage })}
+              onClick={() => togglePlay(trackAudio, { title: track.title, subtitle: track.artist, image: trackImage, href: track.href })}
               className={`flex items-center justify-between p-3 rounded-2xl border transition-all duration-300 group cursor-pointer ${
                 isCurrent 
                   ? 'border-white/20 bg-white/[0.06] shadow-[0_4px_20px_rgba(255,46,85,0.15)]' 
@@ -116,6 +117,17 @@ export function SpotlightTracksSection({
                   </p>
                 </div>
               </div>
+              {track.href && (
+                <ShareButton
+                  target={{
+                    path: track.href,
+                    title: `${track.title} – ${track.artist}`,
+                    text: `Ascolta ${track.title} di ${track.artist} su Radio Amblè`,
+                  }}
+                  size={16}
+                  className="shrink-0 text-white/40 hover:text-white"
+                />
+              )}
             </div>
           );
         })}

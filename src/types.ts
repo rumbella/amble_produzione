@@ -28,6 +28,7 @@ export type PageSponsor = {
 
 export interface Song {
   id?: string | number;
+  slug: string;
   title: string;
   duration?: string;
   audioUrl: string;
@@ -44,6 +45,7 @@ export interface SpotlightTrack {
   artist: string;
   audioUrl: string;
   imageUrl: string;
+  href?: string;
 }
 
 // ==========================================
@@ -52,6 +54,7 @@ export interface SpotlightTrack {
 
 export interface MediaCategoryItem {
   id: number;
+  slug: string;
   title: string;
   author: string;
   imageUrl?: string;
@@ -75,6 +78,7 @@ export type CarouselItem = MediaCategoryItem;
 
 export interface MusikTalkEpisode {
   id: number;
+  slug: string;
   title: string;
   imageUrl: string;
   audioUrl: string;
@@ -90,6 +94,7 @@ export interface MusikTalkEpisode {
 
 export interface GridItem {
   id: string;
+  slug?: string;
   type: 'image' | 'video';
   mediaUrl: string;
   aspectRatio: number;

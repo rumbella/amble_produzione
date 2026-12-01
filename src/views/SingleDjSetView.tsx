@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useParams, useNavigate } from 'react-router';
+import { useParams, Navigate } from 'react-router';
 import { motion } from 'motion/react';
 import { ChevronRight, ListMusic } from 'lucide-react';
 import { DJSET_ITEMS, getDjSetSongs } from '../data/djsets';
@@ -12,19 +12,35 @@ import TracksBottomSheet from '../components/TracksBottomSheet';
 import { PlayButtonIcon } from '../components/PlayButtonIcon';
 import { usePlayer } from '../contexts/PlayerContext';
 import { useScrollMemory } from '../hooks/useScrollMemory';
+import { ShareButton } from '../components/ShareButton';
+import { ContentNotFound } from '../components/ContentNotFound';
+import { setPath, setTrackPath } from '../lib/shareLinks';
 
 export function SingleDjSetView() {
   const { isPlaying, isLoading, togglePlay, currentTrackUrl, userLikes, toggleLike } = usePlayer();
-  const { id } = useParams();
-  const navigate = useNavigate();
-  const playlist = DJSET_ITEMS.find(p => p.id === Number(id));
+  const { setSlug } = useParams();
+  const isNumericParam = !!setSlug && /^\d+$/.test(setSlug);
+  const numericMatch = isNumericParam ? DJSET_ITEMS.find(p => p.id === Number(setSlug)) : undefined;
+  const playlist = DJSET_ITEMS.find(p => p.slug === setSlug);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const scrollRef = useScrollMemory();
 
   const sponsor = playlist?.sponsor;
   const { isOpen: isSpotOpen, openSpot, closeSpot } = useSponsorSpot(sponsor);
 
-  if (!playlist) return null;
+  if (numericMatch) {
+    return <Navigate to={setPath(numericMatch.slug)} replace />;
+  }
+
+  if (!playlist) {
+    return <ContentNotFound sectionPath="/set" sectionLabel="Torna ai DJ Set" />;
+  }
+
+  const shareTarget = {
+    path: setPath(playlist.slug),
+    title: playlist.title,
+    text: `Ascolta ${playlist.title} su Radio Amblè`,
+  };
 
   const songsList = getDjSetSongs(playlist.id);
   const listHasCurrent = songsList.some(s => s.audioUrl === currentTrackUrl);
@@ -107,7 +123,7 @@ export function SingleDjSetView() {
                       title: songsList[0].title,
                       subtitle: playlist.title,
                       image: songsList[0].imageUrl || playlist.imageUrl,
-                      href: `/djset/${playlist.id}/song/0`,
+                      href: setTrackPath(playlist.slug, songsList[0].slug),
                     } : undefined)}
                     className={`h-12 px-6 rounded-full bg-white text-black hover:bg-white/90 flex items-center gap-2 font-bold transition-all hover:scale-105 active:scale-95 shadow-lg text-sm shrink-0 ${listIsPlaying && !listIsLoading ? 'play-pulse' : ''}`}
                     aria-label={listIsLoading ? "Connessione in corso" : listIsPlaying ? "Pausa" : "Ascolta"}
@@ -115,6 +131,7 @@ export function SingleDjSetView() {
                     <PlayButtonIcon playing={listIsPlaying} loading={listIsLoading} size={16} />
                     <span>{listIsPlaying ? 'PAUSA' : 'ASCOLTA'}</span>
                   </button>
+                  <ShareButton target={shareTarget} variant="pill" />
                 </div>
               </div>
             </div>
@@ -161,6 +178,10 @@ export function SingleDjSetView() {
                 <p className="font-sans text-[11px] sm:text-xs text-white/40 mt-2 leading-relaxed max-w-sm">
                   {playlist.teaser || "I migliori allievi e docenti della scuola A.i.D. firmano una selezione elettronica tagliente e imprevedibile."}
                 </p>
+
+                <div className="mt-3">
+                  <ShareButton target={shareTarget} variant="pill" className="h-9 px-4 text-xs" />
+                </div>
               </div>
 
               <DjSetStackSwipe
@@ -182,6 +203,8 @@ export function SingleDjSetView() {
                   song={song}
                   index={i}
                   playlistId={playlist.id}
+                  parentSlug={playlist.slug}
+                  parentTitle={playlist.title}
                   playlistType="djset"
                   isPlaying={isPlaying}
                   currentTrackUrl={currentTrackUrl}

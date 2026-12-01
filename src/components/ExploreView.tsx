@@ -2,13 +2,21 @@ import React from 'react';
 import { motion } from 'motion/react';
 import { ContentGrid, MOCK_GRID_ITEMS, MOCK_FEATURED_SLOTS } from './ContentGrid';
 import { useScrollMemory } from '../hooks/useScrollMemory';
+import { useShare } from './ShareButton';
+import { livePath, setPath } from '../lib/shareLinks';
 
 export function ExploreView() {
   const scrollRef = useScrollMemory();
+  const { share, toast } = useShare();
 
   const handleActionClick = (item: any, actionType: string) => {
-    console.log(`Action triggered on item ${item.id}: ${actionType}`);
-    // Show a gentle non-blocking alert or log
+    if (actionType === 'share') {
+      share({
+        path: item?.slug ? setPath(item.slug) : livePath(),
+        title: item?.title || 'Radio Amblè',
+        text: item?.title ? `Ascolta ${item.title} su Radio Amblè` : 'Ascolta Radio Amblè in diretta',
+      });
+    }
   };
 
   return (
@@ -16,6 +24,7 @@ export function ExploreView() {
       ref={scrollRef}
       className="absolute inset-0 z-30 w-full h-full min-h-full flex flex-col page-top-spacing overflow-y-auto bg-[#0a0a0a]"
     >
+      {toast}
       <div className="w-full max-w-[1600px] md:max-w-[90%] mx-auto px-6 sm:px-10 pb-44 md:pb-32 md:pl-[104px]">
         
         {/* Page Header */}

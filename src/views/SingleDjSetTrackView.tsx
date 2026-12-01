@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
-import { useParams, useNavigate, useLocation } from 'react-router';
+import { useParams, useNavigate } from 'react-router';
 import { motion } from 'motion/react';
-import { SkipBack, SkipForward, Heart, Share2 } from 'lucide-react';
+import { SkipBack, SkipForward, Heart } from 'lucide-react';
 import { DJSET_ITEMS, getDjSetSongs } from '../data/djsets';
 import PlayerTicker from '../components/PlayerTicker';
 import { PlayButtonIcon } from '../components/PlayButtonIcon';
@@ -12,39 +12,50 @@ import { SponsorMarquee } from '../components/SponsorMarquee';
 import { SponsorSpotModal, useSponsorSpot } from '../components/SponsorSpotModal';
 import { useSwipe } from '../hooks/useSwipe';
 import { useHeartBurst } from '../components/HeartBurst';
+import { ShareButton, useShare } from '../components/ShareButton';
+import { ContentNotFound } from '../components/ContentNotFound';
+import { setPath, setTrackPath } from '../lib/shareLinks';
 
 export function SingleDjSetTrackView() {
   const { isPlaying, isLoading, togglePlay, playTrack, userLikes, toggleLike, currentTrackUrl } = usePlayer();
   const playerCardRef = usePlayerHeightObserver<HTMLDivElement>();
-  const { id, songIndex } = useParams();
+  const { setSlug, trackSlug } = useParams();
   const navigate = useNavigate();
-  const location = useLocation();
-  const playlist = DJSET_ITEMS.find(p => p.id === Number(id));
+  const { share, toast } = useShare();
+  const playlist = DJSET_ITEMS.find(p => p.slug === setSlug);
   
-  const sIndex = Number(songIndex);
   const songsList = playlist ? getDjSetSongs(playlist.id) : [];
-  const song = songsList[sIndex];
+  const sIndex = songsList.findIndex(s => s.slug === trackSlug);
+  const song = sIndex !== -1 ? songsList[sIndex] : undefined;
 
   const sponsor = song?.sponsor || playlist?.sponsor;
   const { isOpen: isSpotOpen, openSpot, closeSpot } = useSponsorSpot(sponsor);
 
   const songAudio = song?.audioUrl ?? '';
-  const itemId = playlist ? `djset_track:${playlist.id}:${songIndex}` : '';
+  const itemId = playlist && sIndex !== -1 ? `djset_track:${playlist.id}:${sIndex}` : '';
   const isLiked = userLikes?.includes(itemId) || false;
   const trackIsPlaying = isPlaying && currentTrackUrl === songAudio;
   const trackIsLoading = isLoading && currentTrackUrl === songAudio;
+
+  const currentHref = playlist && song ? setTrackPath(playlist.slug, song.slug) : '';
 
   const songMeta = song && playlist ? {
     title: song.title,
     subtitle: song.author || song.artist || playlist.title,
     image: song.imageUrl || playlist.imageUrl,
-    href: location.pathname,
+    href: currentHref,
   } : undefined;
+
+  const shareTarget = song && playlist ? {
+    path: currentHref,
+    title: `${song.title} – ${playlist.title}`,
+    text: `Ascolta ${song.title} su Radio Amblè`,
+  } : null;
 
   const goToPrev = () => {
     if (playlist && sIndex > 0) {
       const prevSong = songsList[sIndex - 1];
-      const prevHref = `/djset/${playlist.id}/song/${sIndex - 1}`;
+      const prevHref = setTrackPath(playlist.slug, prevSong.slug);
       playTrack(prevSong.audioUrl, {
         title: prevSong.title,
         subtitle: prevSong.author || prevSong.artist || playlist.title,
@@ -56,9 +67,9 @@ export function SingleDjSetTrackView() {
   };
 
   const goToNext = () => {
-    if (playlist && sIndex < songsList.length - 1) {
+    if (playlist && sIndex >= 0 && sIndex < songsList.length - 1) {
       const nextSong = songsList[sIndex + 1];
-      const nextHref = `/djset/${playlist.id}/song/${sIndex + 1}`;
+      const nextHref = setTrackPath(playlist.slug, nextSong.slug);
       playTrack(nextSong.audioUrl, {
         title: nextSong.title,
         subtitle: nextSong.author || nextSong.artist || playlist.title,
@@ -66,18 +77,6 @@ export function SingleDjSetTrackView() {
         href: nextHref,
       });
       navigate(nextHref, { replace: true });
-    }
-  };
-
-  const share = () => {
-    if (!song || !playlist) return;
-    if (navigator.share) {
-      navigator.share({ title: `${song.title} - ${playlist.title}`, url: window.location.href })
-        .catch(e => {
-          if (e.name !== 'AbortError') console.error("Share failed", e);
-        });
-    } else if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(window.location.href).catch(() => {});
     }
   };
 
@@ -93,7 +92,11 @@ export function SingleDjSetTrackView() {
       heart.show(x, y);
     },
   }, isTouch);
-  const playerSwipeRef = useSwipe<HTMLDivElement>({ onLongPress: share }, isTouch);
+  const playerSwipeRef = useSwipe<HTMLDivElement>({
+    onLongPress: () => {
+      if (shareTarget) share(shareTarget);
+    },
+  }, isTouch);
 
   useEffect(() => {
     if (songAudio && currentTrackUrl !== songAudio) {
@@ -102,7 +105,14 @@ export function SingleDjSetTrackView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [songAudio]);
 
-  if (!playlist || !song) return null;
+  if (!playlist || !song || !shareTarget) {
+    return (
+      <ContentNotFound
+        sectionPath={playlist ? setPath(playlist.slug) : '/set'}
+        sectionLabel={playlist ? `Torna a ${playlist.title}` : 'Torna ai DJ Set'}
+      />
+    );
+  }
 
   return (
     <motion.main
@@ -110,6 +120,7 @@ export function SingleDjSetTrackView() {
       className="relative z-30 w-full h-full min-h-full bg-[#0a0a0a] overflow-hidden"
     >
       {heart.layer}
+      {toast}
       {/* Level 3: Scoped Full-Page Background */}
       <PageBackground 
         type={sponsor ? sponsor.backgroundType : song?.imageUrl || playlist?.imageUrl ? 'image' : 'neutral'}
@@ -202,13 +213,7 @@ export function SingleDjSetTrackView() {
               </button>
             </div>
 
-            <button 
-              className="p-2 text-white/80 transition-transform hover:scale-110 flex items-center justify-center"
-              aria-label="Share"
-              onClick={share}
-            >
-              <Share2 size={22} strokeWidth={1} />
-            </button>
+            <ShareButton target={shareTarget} />
           </div>
         </div>
         </div>

@@ -91,6 +91,8 @@ export function DjSetPlaylistDetailSheet({
                     song={song}
                     index={i}
                     playlistId={playlist.id}
+                    parentSlug={playlist.slug}
+                    parentTitle={playlist.title}
                     playlistType="djset"
                     isPlaying={isPlaying}
                     currentTrackUrl={currentTrackUrl}

@@ -2,15 +2,23 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import { motion, AnimatePresence } from 'motion/react';
 import { Play, Pause, Heart, MoreHorizontal, Share2, Link2 } from 'lucide-react';
-import { Song } from '../types';
 import { usePlayer } from '../contexts/PlayerContext';
 import type { NowPlaying } from './MiniPlayer';
+import { useShare } from './ShareButton';
+import {
+  setTrackPath,
+  playlistTrackPath,
+  podcastEpisodePath,
+  absoluteUrl,
+} from '../lib/shareLinks';
 
 export interface SongRowItemProps {
   key?: any;
   song: any;
   index: number;
   playlistId: number | string;
+  parentSlug: string;
+  parentTitle?: string;
   playlistType: 'musiktalk' | 'podcast' | 'djset' | 'playlist' | string;
   isPlaying?: boolean;
   currentTrackUrl?: string | null;
@@ -26,6 +34,8 @@ export function SongRowItem({
   song, 
   index, 
   playlistId, 
+  parentSlug,
+  parentTitle,
   playlistType, 
   isPlaying: propIsPlaying, 
   currentTrackUrl: propCurrentTrackUrl, 
@@ -43,6 +53,7 @@ export function SongRowItem({
   const userLikes = propUserLikes ?? player.userLikes;
   const onLikeToggle = propOnLikeToggle ?? player.toggleLike;
   const navigate = useNavigate();
+  const { share, toast } = useShare();
   const [showMenu, setShowMenu] = useState(false);
   const isCurrent = currentTrackUrl === song.audioUrl;
   const isCurrentPlaying = isCurrent && isPlaying;
@@ -57,25 +68,33 @@ export function SongRowItem({
         
   const isLiked = userLikes?.includes(likeId) || false;
   const thumbUrl = song.backgroundUrl || song.imageUrl || playlistImage;
+
+  const trackPath =
+    playlistType === 'musiktalk'
+      ? podcastEpisodePath('musik-talk', song.slug)
+      : playlistType === 'podcast'
+        ? podcastEpisodePath(parentSlug, song.slug)
+        : playlistType === 'djset'
+          ? setTrackPath(parentSlug, song.slug)
+          : playlistTrackPath(parentSlug, song.slug);
+
+  const shareTarget = {
+    path: trackPath,
+    title: parentTitle ? `${song.title} – ${parentTitle}` : song.title,
+    text: `Ascolta ${song.title}${author ? ` di ${author}` : ''} su Radio Amblè`,
+  };
   
   const handleRowClick = () => {
-    if (playlistType === 'musiktalk') {
-      navigate(`/programmi/musik-talk/${song.id}`);
-    } else {
-      navigate(`/${playlistType}/${playlistId}/song/${index}`);
-    }
+    navigate(trackPath);
   };
 
   const handlePlayClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    const href = playlistType === 'musiktalk'
-      ? `/programmi/musik-talk/${song.id}`
-      : `/${playlistType}/${playlistId}/song/${index}`;
     onPlayToggle(song.audioUrl, {
       title: song.title,
       subtitle: song.author || author,
       image: thumbUrl,
-      href,
+      href: trackPath,
     });
   };
 
@@ -87,20 +106,16 @@ export function SongRowItem({
   const handleShareClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     setShowMenu(false);
-    if (navigator.share) {
-      navigator.share({ title: song.title, url: window.location.href })
-        .catch(err => {
-          if (err.name !== 'AbortError') console.error("Share failed", err);
-        });
-    } else {
-      navigator.clipboard.writeText(window.location.href);
-    }
+    share(shareTarget);
   };
 
   const handleCopyLink = (e: React.MouseEvent) => {
     e.stopPropagation();
     setShowMenu(false);
-    navigator.clipboard.writeText(window.location.href + (playlistType === 'musiktalk' ? `/${song.id}` : `/song/${index}`));
+    const url = absoluteUrl(trackPath);
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(url).catch(() => {});
+    }
   };
 
   useEffect(() => {
@@ -111,6 +126,7 @@ export function SongRowItem({
   }, [showMenu]);
 
   return (
+    <>
     <div 
       onClick={handleRowClick}
       className={`glass-panel group relative flex items-center justify-between gap-4 p-3 sm:p-4 rounded-2xl bg-white/[0.02] border border-white/5 hover:border-white/10 hover:bg-white/[0.05] transition-all duration-300 cursor-pointer ${isCurrent ? 'border-white/20 bg-white/[0.04]' : ''}`}
@@ -163,7 +179,7 @@ export function SongRowItem({
       </div>
 
       {/* Right side Actions */}
-      <div className="flex items-center gap-3 shrink-0">
+      <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
         <span className="text-xs text-white/40 font-mono hidden sm:inline">
           {song.duration}
         </span>
@@ -175,6 +191,17 @@ export function SongRowItem({
           title="Mi piace"
         >
           <Heart size={16} className={isLiked ? "fill-current" : ""} />
+        </button>
+
+        {/* Share Button */}
+        <button
+          type="button"
+          onClick={handleShareClick}
+          className="p-2 rounded-full hover:bg-white/5 text-white/40 hover:text-white transition-colors cursor-pointer"
+          aria-label={`Condividi ${song.title}`}
+          title="Condividi"
+        >
+          <Share2 size={15} />
         </button>
 
         {/* More/Options Trigger */}
@@ -233,6 +260,8 @@ export function SongRowItem({
         </div>
       </div>
     </div>
+    {toast}
+    </>
   );
 }
 

@@ -121,19 +121,19 @@ export function ContentCard({
                 className="absolute right-0 top-8 w-40 rounded-xl bg-zinc-950 border border-white/10 shadow-2xl p-1.5 z-20 text-left"
               >
                 <button
-                  onClick={() => handleAction('like')}
+                  onClick={(e) => { e.stopPropagation(); handleAction('like'); }}
                   className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs text-white/80 hover:text-white hover:bg-white/5 rounded-lg transition-colors cursor-pointer"
                 >
                   <Heart size={14} /> Preferiti
                 </button>
                 <button
-                  onClick={() => handleAction('share')}
+                  onClick={(e) => { e.stopPropagation(); handleAction('share'); }}
                   className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs text-white/80 hover:text-white hover:bg-white/5 rounded-lg transition-colors cursor-pointer"
                 >
                   <Share2 size={14} /> Condividi
                 </button>
                 <button
-                  onClick={() => handleAction('add')}
+                  onClick={(e) => { e.stopPropagation(); handleAction('add'); }}
                   className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs text-white/80 hover:text-white hover:bg-white/5 rounded-lg transition-colors cursor-pointer"
                 >
                   <PlusCircle size={14} /> Playlist

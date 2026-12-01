@@ -2,6 +2,7 @@ import React from 'react';
 import { FeaturedSlot } from '../types';
 import { usePlayer } from '../contexts/PlayerContext';
 import type { NowPlaying } from './MiniPlayer';
+import { ShareButton } from './ShareButton';
 
 export interface TracklistFeaturedSlotProps {
   slot: FeaturedSlot;
@@ -81,7 +82,7 @@ export function TracklistFeaturedSlot({
           return (
             <div
               key={i}
-              onClick={() => togglePlay?.(trackAudio, { title: track.title, subtitle: (track as any).artist || (track as any).author || slot.title, image: trackImage })}
+              onClick={() => togglePlay?.(trackAudio, { title: track.title, subtitle: (track as any).artist || (track as any).author || slot.title, image: trackImage, href: (track as any).href })}
               className={`flex items-center justify-between p-3 rounded-2xl border transition-all duration-300 group cursor-pointer ${
                 isCurrent 
                   ? 'border-white/20 bg-white/[0.06] shadow-[0_4px_20px_rgba(255,46,85,0.15)]' 
@@ -124,6 +125,17 @@ export function TracklistFeaturedSlot({
                   </p>
                 </div>
               </div>
+              {(track as any).href && (
+                <ShareButton
+                  target={{
+                    path: (track as any).href,
+                    title: `${track.title} – ${(track as any).artist || (track as any).author || slot.title}`,
+                    text: `Ascolta ${track.title} su Radio Amblè`,
+                  }}
+                  size={16}
+                  className="shrink-0 text-white/40 hover:text-white"
+                />
+              )}
             </div>
           );
         })}
