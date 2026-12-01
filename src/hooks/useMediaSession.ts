@@ -39,8 +39,8 @@ export function useMediaSession({ meta, playing, isLive, onPlay, onPause, onStop
     try {
       navigator.mediaSession.metadata = new MediaMetadata({
         title: meta.title,
-        artist: isLive ? 'In diretta' : meta.subtitle || 'Radio Amblè',
-        album: 'Radio Amblè',
+        artist: meta.subtitle || 'Radio Amblè',
+        album: isLive ? 'Radio Amblè · In diretta' : 'Radio Amblè',
         artwork: [
           { src: art, sizes: '512x512', type: guessType(art) },
           { src: art, sizes: '256x256', type: guessType(art) },

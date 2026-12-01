@@ -38,6 +38,7 @@ import { MiniPlayer } from './components/MiniPlayer';
 import { InstallBanner } from './components/InstallApp';
 import { ShareButton, useShare } from './components/ShareButton';
 import { ContentNotFound } from './components/ContentNotFound';
+import { useLiveNowPlaying, type LiveTrack } from './hooks/useLiveNowPlaying';
 import {
   livePath,
   setPath,
@@ -854,7 +855,7 @@ function SingleMusikTalkEpisodeView() {
   );
 }
 
-function HomeView({ homeConfig }: { homeConfig: HomepageConfig }) {
+function HomeView({ homeConfig, liveTrack }: { homeConfig: HomepageConfig; liveTrack: LiveTrack }) {
   const { isPlaying, isLoading, userLikes, togglePlay, toggleLike, currentTrackUrl, streamUrl } = usePlayer();
   const playerCardRef = usePlayerHeightObserver<HTMLDivElement>();
   const { share, toast } = useShare();
@@ -897,9 +898,57 @@ function HomeView({ homeConfig }: { homeConfig: HomepageConfig }) {
           >
             <PlayerSponsor sponsor={homeConfig.sponsor} />
             
-            <p className="font-sans text-[9px] sm:text-[10px] tracking-[0.15em] text-white/70 uppercase mt-1 mb-6">
-              radio amblè live
-            </p>
+            <div className="w-full mt-1 mb-5 min-h-[60px] flex flex-col items-center justify-center">
+              <AnimatePresence mode="wait" initial={false}>
+                {liveTrack.title ? (
+                  <motion.div
+                    key={liveTrack.title}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.25 }}
+                    className="w-full flex flex-col items-center gap-1.5"
+                  >
+                    <span className="inline-flex items-center justify-center gap-1.5 font-sans text-[9px] sm:text-[10px] tracking-[0.15em] text-white/70 uppercase">
+                      <span
+                        className="w-1.5 h-1.5 rounded-full bg-[#ff2e55] animate-pulse shrink-0"
+                        aria-hidden="true"
+                      />
+                      IN ONDA
+                    </span>
+                    <div className="flex items-center justify-center gap-2.5 w-full max-w-full min-h-[40px]">
+                      {liveTrack.artwork && (
+                        <img
+                          src={liveTrack.artwork}
+                          alt=""
+                          className="w-10 h-10 rounded-md object-cover shrink-0 border border-white/10"
+                          referrerPolicy="no-referrer"
+                        />
+                      )}
+                      <div className="min-w-0 flex flex-col items-center justify-center text-center">
+                        <p className="w-full font-space font-bold text-white text-[15px] leading-tight truncate">
+                          {liveTrack.title}
+                        </p>
+                        <p className="w-full font-sans text-white/60 text-[12px] leading-tight truncate mt-0.5 min-h-[15px]">
+                          {liveTrack.artist || '\u00A0'}
+                        </p>
+                      </div>
+                    </div>
+                  </motion.div>
+                ) : (
+                  <motion.p
+                    key="radio-amble-live"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.25 }}
+                    className="font-sans text-[9px] sm:text-[10px] tracking-[0.15em] text-white/70 uppercase"
+                  >
+                    radio amblè live
+                  </motion.p>
+                )}
+              </AnimatePresence>
+            </div>
 
             <div className="flex items-center justify-between w-full max-w-[260px]">
               <button 
@@ -1007,10 +1056,24 @@ function LegacyMusikTalkEpisodeRedirect() {
   function AppContent() {
   useViewportHeight();
   const { user, signIn, logOut } = useAuth();
-  const { nowPlaying, isPlaying, isLoading, currentTrackUrl, togglePlay, stop, streamUrl } = usePlayer();
+  const { nowPlaying, setNowPlaying, isPlaying, isLoading, currentTrackUrl, togglePlay, stop, streamUrl } = usePlayer();
   const location = useLocation();
   const navigate = useNavigate();
   const homeConfig = useHomepageConfig();
+
+  const isLivePage = location.pathname === '/' || location.pathname === '/live';
+  const liveIsCurrent = currentTrackUrl === streamUrl;
+  const liveTrack = useLiveNowPlaying(isLivePage || liveIsCurrent);
+
+  useEffect(() => {
+    if (!liveIsCurrent) return;
+    setNowPlaying({
+      title: liveTrack.title ?? 'Radio Amblè Live',
+      subtitle: liveTrack.title ? (liveTrack.artist ?? 'In diretta') : 'In diretta dall’Amblè',
+      image: liveTrack.artwork ?? 'https://radioamble-cdn.b-cdn.net/logo_radioamble.png',
+      href: '/live',
+    });
+  }, [liveIsCurrent, liveTrack.title, liveTrack.artist, liveTrack.artwork, setNowPlaying]);
 
   // Floating Header show/hide on scroll states
   const [showHeader, setShowHeader] = useState(true);
@@ -1340,8 +1403,8 @@ function LegacyMusikTalkEpisodeRedirect() {
             className="absolute inset-0 w-full h-full flex flex-col items-center shadow-[0_0_50px_rgba(0,0,0,0.5)] overflow-hidden"
           >
             <Routes location={location}>
-              <Route path="/" element={<HomeView homeConfig={homeConfig} />} />
-              <Route path="/live" element={<HomeView homeConfig={homeConfig} />} />
+              <Route path="/" element={<HomeView homeConfig={homeConfig} liveTrack={liveTrack} />} />
+              <Route path="/live" element={<HomeView homeConfig={homeConfig} liveTrack={liveTrack} />} />
 
               <Route path="/set" element={<DjSetView />} />
               <Route path="/set/:setSlug" element={<SingleDjSetView />} />
