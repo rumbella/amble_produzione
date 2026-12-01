@@ -41,6 +41,7 @@ import { ContentNotFound } from './components/ContentNotFound';
 import { useLiveNowPlaying, type LiveTrack } from './hooks/useLiveNowPlaying';
 import { VinylPlayButton } from './components/VinylPlayButton';
 import { USE_VINYL_PLAY } from './config/ui';
+import { AppToastHost } from './components/AppToast';
 import {
   livePath,
   setPath,
@@ -93,6 +94,78 @@ export type { Song };
 
 // Copertina del brano in onda nel player: false = nascosta (per rimetterla basta true)
 const SHOW_LIVE_ARTWORK = false;
+
+function NavProfileIcon({
+  user,
+  size,
+  active,
+  variant,
+}: {
+  user: { photoURL?: string | null; displayName?: string | null; email?: string | null } | null;
+  size: number;
+  active: boolean;
+  variant: 'desktop' | 'mobile';
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [user?.photoURL]);
+
+  const iconClass =
+    variant === 'desktop'
+      ? `transition-all duration-300 ${
+          active
+            ? 'stroke-[2.5px] text-white scale-110'
+            : 'stroke-[1.5px] text-white/40 group-hover:text-white/80 group-hover:scale-105'
+        }`
+      : active
+      ? 'stroke-[2px] text-white'
+      : 'stroke-[1.5px]';
+
+  if (user && user.photoURL && !imgFailed) {
+    return (
+      <img
+        src={user.photoURL}
+        alt={user.displayName || 'Profilo'}
+        referrerPolicy="no-referrer"
+        onError={() => setImgFailed(true)}
+        style={{ width: size, height: size }}
+        className={`rounded-full object-cover border border-white/20 transition-all duration-300 ${
+          variant === 'desktop'
+            ? active
+              ? 'scale-110 border-white/60'
+              : 'group-hover:scale-105'
+            : active
+            ? 'border-white/60'
+            : ''
+        }`}
+      />
+    );
+  }
+
+  if (user && !user.photoURL) {
+    const initial = (user.displayName || user.email || 'A').trim().charAt(0).toUpperCase() || 'A';
+    return (
+      <span
+        style={{ width: size, height: size }}
+        className={`rounded-full bg-white/15 border border-white/20 flex items-center justify-center text-[10px] font-bold text-white leading-none transition-all duration-300 ${
+          variant === 'desktop'
+            ? active
+              ? 'scale-110 border-white/60'
+              : 'group-hover:scale-105'
+            : active
+            ? 'border-white/60'
+            : ''
+        }`}
+      >
+        {initial}
+      </span>
+    );
+  }
+
+  return <UserIcon size={size} className={iconClass} />;
+}
 
 function getSpansForTotal(N: number): number[] {
   if (N <= 0) return [];
@@ -1386,17 +1459,15 @@ function LegacyMusikTalkEpisodeRedirect() {
             className="relative flex flex-col items-center justify-center group py-2 w-full cursor-pointer"
             title={user ? "Il tuo Profilo" : "Accedi / Registrati"}
           >
-            <UserIcon 
-              size={20} 
-              className={`transition-all duration-300 ${
-                location.pathname.startsWith('/profile') 
-                  ? 'stroke-[2.5px] text-white scale-110' 
-                  : 'stroke-[1.5px] text-white/40 group-hover:text-white/80 group-hover:scale-105'
-              }`} 
+            <NavProfileIcon
+              user={user}
+              size={20}
+              active={location.pathname.startsWith('/profile')}
+              variant="desktop"
             />
             <span className={`text-[8px] font-sans tracking-widest mt-1.5 font-black transition-colors ${
               location.pathname.startsWith('/profile') ? 'text-white' : 'text-white/30 group-hover:text-white/60'
-            }`}>PROFILO</span>
+            }`}>{user ? 'PROFILO' : 'ACCEDI'}</span>
           </button>
         </div>
       </div>
@@ -1562,8 +1633,13 @@ function LegacyMusikTalkEpisodeRedirect() {
             onClick={() => navigate('/profile')}
             className={`flex flex-col items-center justify-center w-12 h-12 transition-all cursor-pointer ${location.pathname.startsWith('/profile') ? 'text-white scale-110' : 'text-white/40 hover:text-white/70'}`}
           >
-            <UserIcon size={18} className={location.pathname.startsWith('/profile') ? 'stroke-[2px] text-white' : 'stroke-[1.5px]'} />
-            <span className={`text-[8px] font-sans tracking-wider mt-1 font-bold ${location.pathname.startsWith('/profile') ? 'text-white' : 'text-white/40'}`}>PROFILO</span>
+            <NavProfileIcon
+              user={user}
+              size={18}
+              active={location.pathname.startsWith('/profile')}
+              variant="mobile"
+            />
+            <span className={`text-[8px] font-sans tracking-wider mt-1 font-bold ${location.pathname.startsWith('/profile') ? 'text-white' : 'text-white/40'}`}>{user ? 'PROFILO' : 'ACCEDI'}</span>
           </button>
         </div>
       </nav>
@@ -1582,6 +1658,7 @@ function LegacyMusikTalkEpisodeRedirect() {
         onClose={stop}
       />
       {!location.pathname.startsWith('/admin') && <InstallBanner />}
+      <AppToastHost />
     </div>
   );
 }

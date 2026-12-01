@@ -2,38 +2,46 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Global Safety Net
+
+    // Tutto chiuso di default
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // Primitive Definition
-    function isValidId(id) { 
-      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); 
-    }
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
     function incoming() { return request.resource.data; }
     function existing() { return resource.data; }
-    function isSignedIn() { return request.auth != null; }
 
-    // User Entity Validation
+    // Campi ammessi nella scheda utente
+    function allowedKeys() {
+      return ['email', 'displayName', 'photoURL', 'createdAt', 'likes'];
+    }
+
     function isValidUser(data) {
-      return data.keys().hasAll(['email', 'likes']) &&
-             data.email is string && data.email.size() <= 256 &&
-             data.likes is list && data.likes.size() <= 1000;
+      return data.keys().hasAll(['email', 'likes'])
+        && data.keys().hasOnly(allowedKeys())
+        && data.email is string && data.email.size() <= 256
+        && data.likes is list && data.likes.size() <= 1000
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 100))
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 2048))
+        && (!('createdAt' in data) || data.createdAt is timestamp);
     }
 
     match /users/{userId} {
-      allow read: if isSignedIn() && request.auth.uid == userId;
-      
-      allow create: if isSignedIn() && request.auth.uid == userId &&
-                    isValidUser(incoming());
+      // Ognuno legge solo la propria scheda
+      allow read: if isOwner(userId);
 
-      allow update: if isSignedIn() && request.auth.uid == userId &&
-                    isValidUser(incoming()) && (
-                      incoming().diff(existing()).affectedKeys().hasOnly(['likes']) ||
-                      incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'likes']) ||
-                      incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'createdAt', 'likes'])
-                    );
+      // Creazione: solo la propria, con campi validi
+      allow create: if isOwner(userId) && isValidUser(incoming());
+
+      // Aggiornamento: like, nome, foto (e email/createdAt durante la registrazione)
+      allow update: if isOwner(userId)
+        && isValidUser(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(allowedKeys());
+
+      // Eliminazione account: solo la propria scheda
+      allow delete: if isOwner(userId);
     }
   }
 }

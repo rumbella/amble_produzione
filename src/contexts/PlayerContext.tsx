@@ -1,10 +1,13 @@
 import React, { createContext, useContext, useState, useRef, useEffect, ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import { doc, getDoc, updateDoc } from 'firebase/firestore';
+import { arrayRemove, arrayUnion, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from './AuthContext';
 import type { NowPlaying } from '../components/MiniPlayer';
 import { useMediaSession } from '../hooks/useMediaSession';
+import { showToast } from '../components/AppToast';
+
+export const RETURN_TO_STORAGE_KEY = 'ra_return_to';
 
 export interface PlayerContextType {
   isPlaying: boolean;
@@ -156,26 +159,62 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const toggleLike = async (itemId: string) => {
     if (!user) {
+      const currentPath = window.location.pathname;
+      if (currentPath !== '/profile' && !currentPath.startsWith('/admin')) {
+        try {
+          sessionStorage.setItem(RETURN_TO_STORAGE_KEY, `${currentPath}${window.location.search}`);
+        } catch {
+          // ignore storage errors
+        }
+      }
+      showToast('Accedi per salvare i preferiti');
       navigate('/profile');
       return;
     }
 
     const exists = userLikes.includes(itemId);
-    let newLikes: string[];
-    if (exists) {
-      newLikes = userLikes.filter(id => id !== itemId);
-    } else {
-      newLikes = [...userLikes, itemId];
-    }
-
-    setUserLikes(newLikes);
+    setUserLikes((curr) =>
+      exists
+        ? curr.filter((id) => id !== itemId)
+        : curr.includes(itemId)
+        ? curr
+        : [...curr, itemId]
+    );
 
     const userRef = doc(db, 'users', user.uid);
     try {
-      await updateDoc(userRef, { likes: newLikes });
-    } catch (e) {
-      console.error("Failed to update likes", e);
-      setUserLikes(userLikes); // revert state
+      await updateDoc(userRef, {
+        likes: exists ? arrayRemove(itemId) : arrayUnion(itemId),
+      });
+    } catch (err: any) {
+      if (err?.code === 'not-found') {
+        try {
+          await setDoc(
+            userRef,
+            {
+              email: user.email || 'anonimo@radioamble.it',
+              displayName: user.displayName || 'Ascoltatore Amblè',
+              photoURL: user.photoURL || '',
+              createdAt: new Date(),
+              likes: exists ? [] : [itemId],
+            },
+            { merge: true }
+          );
+          return;
+        } catch (createErr) {
+          console.error('Failed to create user doc while saving like', createErr);
+        }
+      } else {
+        console.error('Failed to update likes', err);
+      }
+      setUserLikes((curr) =>
+        exists
+          ? curr.includes(itemId)
+            ? curr
+            : [...curr, itemId]
+          : curr.filter((id) => id !== itemId)
+      );
+      showToast('Non sono riuscito a salvare il preferito', 'error');
     }
   };
 

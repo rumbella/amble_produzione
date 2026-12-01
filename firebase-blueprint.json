@@ -7,6 +7,7 @@
       "properties": {
         "email": { "type": "string" },
         "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" },
         "likes": {
           "type": "array",
