@@ -89,6 +89,9 @@ export {
 };
 export type { Song };
 
+// Copertina del brano in onda nel player: false = nascosta (per rimetterla basta true)
+const SHOW_LIVE_ARTWORK = false;
+
 function getSpansForTotal(N: number): number[] {
   if (N <= 0) return [];
   if (N === 1) return [3];
@@ -917,7 +920,7 @@ function HomeView({ homeConfig, liveTrack }: { homeConfig: HomepageConfig; liveT
                       IN ONDA
                     </span>
                     <div className="flex items-center justify-center gap-2.5 w-full max-w-full min-h-[40px]">
-                      {liveTrack.artwork && (
+                      {SHOW_LIVE_ARTWORK && liveTrack.artwork && (
                         <img
                           src={liveTrack.artwork}
                           alt=""
