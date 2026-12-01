@@ -45,7 +45,7 @@ export function VinylPlayButton({ artwork, playing, loading, onClick, size = 84,
   const wanted = artwork || FALLBACK_LABEL;
   const image = failed === wanted ? (wanted === FALLBACK_LABEL ? null : FALLBACK_LABEL) : wanted;
 
-  const iconSize = Math.round(size * 0.34);
+  const iconSize = Math.round(size * 0.6); // cerchio bianco grande: il Play resta il protagonista
 
   return (
     <button
@@ -110,7 +110,7 @@ export function VinylPlayButton({ artwork, playing, loading, onClick, size = 84,
         }}
         aria-hidden="true"
       >
-        <PlayButtonIcon playing={playing} loading={loading} size={Math.round(iconSize * 0.46)} />
+        <PlayButtonIcon playing={playing} loading={loading} size={Math.round(iconSize * 0.48)} />
       </span>
     </button>
   );
