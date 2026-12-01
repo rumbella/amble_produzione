@@ -39,6 +39,7 @@ import { InstallBanner } from './components/InstallApp';
 import { ShareButton, useShare } from './components/ShareButton';
 import { ContentNotFound } from './components/ContentNotFound';
 import { useLiveNowPlaying, type LiveTrack } from './hooks/useLiveNowPlaying';
+import { VinylPlayButton } from './components/VinylPlayButton';
 import {
   livePath,
   setPath,
@@ -91,6 +92,9 @@ export type { Song };
 
 // Copertina del brano in onda nel player: false = nascosta (per rimetterla basta true)
 const SHOW_LIVE_ARTWORK = false;
+
+// Pulsante play a disco nel player della diretta: true = disco, false = pulsante bianco classico
+const USE_VINYL_PLAY = true;
 
 function getSpansForTotal(N: number): number[] {
   if (N <= 0) return [];
@@ -982,13 +986,23 @@ function HomeView({ homeConfig, liveTrack }: { homeConfig: HomepageConfig; liveT
                     />
                   </>
                 )}
-                <button 
-                  onClick={() => togglePlay()}
-                  className="relative z-10 w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white text-black flex items-center justify-center hover:scale-105 transition-transform"
-                  aria-label={isStreamLoading ? "Connessione in corso" : isStreamPlaying ? "Pause" : "Play"}
-                >
-                  <PlayButtonIcon playing={isStreamPlaying} loading={isStreamLoading} size={26} />
-                </button>
+                {USE_VINYL_PLAY ? (
+                  <VinylPlayButton
+                    artwork={liveTrack.artwork}
+                    playing={isStreamPlaying}
+                    loading={isStreamLoading}
+                    onClick={() => togglePlay()}
+                    size={84}
+                  />
+                ) : (
+                  <button 
+                    onClick={() => togglePlay()}
+                    className="relative z-10 w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white text-black flex items-center justify-center hover:scale-105 transition-transform"
+                    aria-label={isStreamLoading ? "Connessione in corso" : isStreamPlaying ? "Pause" : "Play"}
+                  >
+                    <PlayButtonIcon playing={isStreamPlaying} loading={isStreamLoading} size={26} />
+                  </button>
+                )}
               </div>
 
               <ShareButton target={liveShareTarget} />
