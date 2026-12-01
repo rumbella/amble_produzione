@@ -11,11 +11,7 @@ import {
   Smile,
   LogOut,
   Heart,
-  Music,
-  Mic,
-  Disc3,
   ArrowRight,
-  Sparkles,
   Pencil,
   CheckCircle2,
   AlertCircle,
@@ -23,14 +19,13 @@ import {
   X,
   Calendar,
   ShieldCheck,
+  Share2,
 } from 'lucide-react';
-import { DJSET_ITEMS, getDjSetSongs } from '../data/djsets';
-import { MUSIC_PLAYLISTS, PODCAST_ITEMS, getPlaylistSongs, getPodcastSongs } from '../data/podcasts';
-import { MUSIK_TALK_EPISODES } from '../data/shows';
 import { usePlayer, RETURN_TO_STORAGE_KEY } from '../contexts/PlayerContext';
 import { InstallButton } from './InstallApp';
 import { showToast } from './AppToast';
-import { livePath, playlistTrackPath, podcastEpisodePath, setTrackPath } from '../lib/shareLinks';
+import { getLikedItemDetails, type ItemDetails } from '../lib/itemDetails';
+import { FavoriteRow } from './FavoritesPage';
 
 // Beautiful selection of music avatars for quick signups and profile editing
 const PRESET_AVATARS = [
@@ -129,6 +124,7 @@ export function ProfilePage({ userLikes: propUserLikes, toggleLike: propToggleLi
   // Logged-in profile state
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [joinedDate, setJoinedDate] = useState<Date | null>(null);
+  const [userShares, setUserShares] = useState(0);
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [editName, setEditName] = useState('');
   const [editAvatar, setEditAvatar] = useState('');
@@ -168,11 +164,12 @@ export function ProfilePage({ userLikes: propUserLikes, toggleLike: propToggleLi
     setAvatarFailed(false);
   }, [user?.photoURL]);
 
-  // Load account creation date from Firestore (fallback to Firebase Auth metadata)
+  // Load account creation date & share count from Firestore (fallback to Firebase Auth metadata)
   useEffect(() => {
     let active = true;
     if (!user) {
       setJoinedDate(null);
+      setUserShares(0);
       return;
     }
 
@@ -183,8 +180,12 @@ export function ProfilePage({ userLikes: propUserLikes, toggleLike: propToggleLi
       .then((snap) => {
         if (!active) return;
         if (snap.exists()) {
-          const parsed = parseCreatedAtDate(snap.data()?.createdAt, user.metadata?.creationTime);
+          const data = snap.data();
+          const parsed = parseCreatedAtDate(data?.createdAt, user.metadata?.creationTime);
           if (parsed) setJoinedDate(parsed);
+          setUserShares(typeof data?.shares === 'number' && data.shares >= 0 ? data.shares : 0);
+        } else {
+          setUserShares(0);
         }
       })
       .catch(() => {
@@ -373,88 +374,14 @@ export function ProfilePage({ userLikes: propUserLikes, toggleLike: propToggleLi
     }
   };
 
-  // Maps a liked itemId (e.g. 'playlist_song:1:3') back to an elegant card object
-  const getLikedItemDetails = (itemId: string) => {
-    if (itemId === 'radio-amble-live') {
-      return {
-        title: 'Radio Amblè - Diretta Live',
-        under: 'Streaming radio in diretta 24/7',
-        icon: <Sparkles size={16} className="text-[#ff4646]" />,
-        path: livePath(),
-        typeLabel: 'DIRETTA',
-      };
-    }
-
-    const parts = itemId.split(':');
-    const type = parts[0];
-
-    if (type === 'musiktalk_ep' && parts.length >= 2) {
-      const epId = Number(parts[1]);
-      const ep = MUSIK_TALK_EPISODES.find((e) => e.id === epId);
-      if (!ep) return null;
-      return {
-        title: ep.title,
-        under: `Musik & Talk • ${ep.author}`,
-        icon: <Mic size={16} className="text-emerald-400" />,
-        path: podcastEpisodePath('musik-talk', ep.slug),
-        typeLabel: 'PODCAST',
-      };
-    }
-
-    if (parts.length < 3) return null;
-    const parentId = Number(parts[1]);
-    const songIndex = Number(parts[2]);
-
-    if (type === 'playlist_song') {
-      const playlist = MUSIC_PLAYLISTS.find((p) => p.id === parentId);
-      const songs = playlist ? getPlaylistSongs(parentId) : [];
-      const song = songs[songIndex];
-      if (!playlist || !song) return null;
-      return {
-        title: song.title,
-        under: `${playlist.title} • ${playlist.author}`,
-        icon: <Music size={16} className="text-yellow-400" />,
-        path: playlistTrackPath(playlist.slug, song.slug),
-        typeLabel: 'PLAYLIST',
-      };
-    }
-
-    if (type === 'podcast_episode') {
-      const podcast = PODCAST_ITEMS.find((p) => p.id === parentId);
-      const songs = podcast ? getPodcastSongs(parentId) : [];
-      const song = songs[songIndex];
-      if (!podcast || !song) return null;
-      return {
-        title: song.title,
-        under: `${podcast.title} • ${podcast.author}`,
-        icon: <Mic size={16} className="text-emerald-400" />,
-        path: podcastEpisodePath(podcast.slug, song.slug),
-        typeLabel: 'PODCAST',
-      };
-    }
-
-    if (type === 'djset_track') {
-      const djset = DJSET_ITEMS.find((p) => p.id === parentId);
-      const songs = getDjSetSongs(parentId);
-      const song = songs[songIndex];
-      if (!djset || !song) return null;
-      return {
-        title: song.title,
-        under: `${djset.title} • ${djset.author}`,
-        icon: <Disc3 size={16} className="text-pink-400" />,
-        path: setTrackPath(djset.slug, song.slug),
-        typeLabel: 'DJ SET',
-      };
-    }
-
-    return null;
-  };
-
   const likedItems = useMemo(() => {
-    return userLikes
+    return [...userLikes]
+      .reverse()
       .map((itemId) => ({ itemId, details: getLikedItemDetails(itemId) }))
-      .filter((entry): entry is { itemId: string; details: NonNullable<ReturnType<typeof getLikedItemDetails>> } => entry.details !== null);
+      .filter((entry): entry is { itemId: string; details: ItemDetails } => entry.details !== null);
   }, [userLikes]);
+
+  const latestFavorites = useMemo(() => likedItems.slice(0, 5), [likedItems]);
 
   const providerIds = user?.providerData.map((p) => p.providerId) ?? [];
   const hasGoogleProvider = providerIds.includes('google.com');
@@ -499,7 +426,6 @@ export function ProfilePage({ userLikes: propUserLikes, toggleLike: propToggleLi
                       <UserIcon size={36} className="text-white/60" />
                     </div>
                   )}
-                  <div className="absolute bottom-0 right-0 w-5 h-5 bg-emerald-500 rounded-full border-2 border-[#0a0a0a]" title="Attivo" />
                 </div>
 
                 <div className="flex-1 min-w-0 flex flex-col">
@@ -651,13 +577,54 @@ export function ProfilePage({ userLikes: propUserLikes, toggleLike: propToggleLi
                   </div>
                 </form>
               )}
+              {/* User Stats Boxes: Like & Condivisioni */}
+              <div className="grid grid-cols-2 gap-3 pt-1">
+                <div className="rounded-xl bg-white/[0.04] border border-white/10 px-4 py-3 flex items-center justify-between">
+                  <div className="flex flex-col">
+                    <span className="font-space text-[10px] tracking-[0.18em] text-white/45 uppercase">
+                      Like
+                    </span>
+                    <span className="font-space font-bold text-2xl text-white mt-0.5">
+                      {likedItems.length}
+                    </span>
+                  </div>
+                  <div className="w-9 h-9 rounded-full bg-[#ff4646]/10 border border-[#ff4646]/20 flex items-center justify-center text-[#ff4646]">
+                    <Heart size={16} className="fill-[#ff4646]" />
+                  </div>
+                </div>
+                <div className="rounded-xl bg-white/[0.04] border border-white/10 px-4 py-3 flex items-center justify-between">
+                  <div className="flex flex-col">
+                    <span className="font-space text-[10px] tracking-[0.18em] text-white/45 uppercase">
+                      Condivisioni
+                    </span>
+                    <span className="font-space font-bold text-2xl text-white mt-0.5">
+                      {userShares}
+                    </span>
+                  </div>
+                  <div className="w-9 h-9 rounded-full bg-white/10 border border-white/15 flex items-center justify-center text-white/80">
+                    <Share2 size={16} />
+                  </div>
+                </div>
+              </div>
             </div>
 
-            {/* User Likes container */}
+            {/* User Likes container (latest 5) */}
             <div className="flex flex-col gap-3">
-              <h3 className="font-space text-xs tracking-[0.2em] text-white/50 uppercase pl-1 mt-2">
-                I TUOI BRANI PREFERITI ({likedItems.length})
-              </h3>
+              <div className="flex items-center justify-between gap-3 pl-1 mt-2">
+                <h3 className="font-space text-xs tracking-[0.2em] text-white/50 uppercase">
+                  I TUOI PREFERITI ({likedItems.length})
+                </h3>
+                {likedItems.length > 5 && (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/profile/preferiti')}
+                    className="text-xs font-space tracking-wider uppercase text-white/80 hover:text-white inline-flex items-center gap-1 transition-colors cursor-pointer"
+                  >
+                    Vedi tutti ({likedItems.length})
+                    <ArrowRight size={13} />
+                  </button>
+                )}
+              </div>
 
               {likedItems.length === 0 ? (
                 <div className="glass-panel p-8 flex flex-col items-center justify-center text-center py-12">
@@ -670,45 +637,25 @@ export function ProfilePage({ userLikes: propUserLikes, toggleLike: propToggleLi
                 </div>
               ) : (
                 <div className="flex flex-col gap-2">
-                  {likedItems.map(({ itemId, details }) => (
-                    <div
+                  {latestFavorites.map(({ itemId, details }) => (
+                    <FavoriteRow
                       key={itemId}
-                      className="glass-panel hover:bg-white/5 p-4 flex items-center gap-4 transition-all group"
-                    >
-                      {/* Audio Type Icon */}
-                      <div className="w-9 h-9 rounded-full bg-white/5 border border-white/10 flex items-center justify-center shrink-0">
-                        {details.icon}
-                      </div>
-
-                      {/* Title and details */}
-                      <div
-                        onClick={() => navigate(details.path)}
-                        className="flex-1 min-w-0 cursor-pointer"
-                      >
-                        <h4 className="font-sans font-medium text-sm text-white truncate group-hover:text-[#ff462b] transition-colors">
-                          {details.title}
-                        </h4>
-                        <p className="font-sans text-xs text-white/50 truncate">
-                          {details.under}
-                        </p>
-                      </div>
-
-                      {/* Type & Unlike */}
-                      <div className="flex items-center gap-3">
-                        <span className="text-[8px] font-space tracking-wider text-white/40 bg-white/5 border border-white/5 px-2 py-0.5 rounded-full uppercase">
-                          {details.typeLabel}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => toggleLike(itemId)}
-                          className="p-1.5 hover:scale-115 transition-transform text-[#ff4646] hover:text-white/40 cursor-pointer"
-                          title="Rimuovi dai preferiti"
-                        >
-                          <Heart size={16} strokeWidth={2.5} className="fill-[#ff4646]" />
-                        </button>
-                      </div>
-                    </div>
+                      itemId={itemId}
+                      details={details}
+                      onOpen={(path) => navigate(path)}
+                      onToggleLike={toggleLike}
+                    />
                   ))}
+                  {likedItems.length > 5 && (
+                    <button
+                      type="button"
+                      onClick={() => navigate('/profile/preferiti')}
+                      className="mt-2 w-full py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-space tracking-widest uppercase text-white/85 hover:text-white transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      Vedi tutti ({likedItems.length})
+                      <ArrowRight size={14} />
+                    </button>
+                  )}
                 </div>
               )}
             </div>

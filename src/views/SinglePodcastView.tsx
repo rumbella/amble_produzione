@@ -127,7 +127,7 @@ export function SinglePodcastView() {
                   <PlayButtonIcon playing={listIsPlaying} loading={listIsLoading} size={16} />
                   <span>{listIsPlaying ? 'PAUSA' : "ASCOLTA L'ULTIMA PUNTATA"}</span>
                 </button>
-                <ShareButton target={shareTarget} variant="pill" />
+                <ShareButton target={shareTarget} statId={`podcast:${playlist.id}`} variant="pill" />
               </div>
             </div>
           </div>

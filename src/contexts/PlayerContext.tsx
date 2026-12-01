@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useRef, useEffect, ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import { arrayRemove, arrayUnion, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { arrayRemove, arrayUnion, doc, getDoc, increment, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from './AuthContext';
 import type { NowPlaying } from '../components/MiniPlayer';
@@ -182,30 +182,79 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     );
 
     const userRef = doc(db, 'users', user.uid);
-    try {
+    const statRef = doc(db, 'stats', itemId);
+    const canWriteStat = itemId.length > 0 && itemId.length <= 128;
+
+    const createUserDocFallback = async () => {
+      await setDoc(
+        userRef,
+        {
+          email: user.email || 'anonimo@radioamble.it',
+          displayName: user.displayName || 'Ascoltatore Amblè',
+          photoURL: user.photoURL || '',
+          createdAt: new Date(),
+          likes: exists ? [] : [itemId],
+        },
+        { merge: true }
+      );
+    };
+
+    const saveUserOnly = async () => {
       await updateDoc(userRef, {
         likes: exists ? arrayRemove(itemId) : arrayUnion(itemId),
       });
+    };
+
+    try {
+      let includeStat = canWriteStat;
+      if (exists && canWriteStat) {
+        try {
+          const statSnap = await getDoc(statRef);
+          includeStat = statSnap.exists() && Number(statSnap.data()?.likes ?? 0) >= 1;
+        } catch {
+          includeStat = false;
+        }
+      }
+
+      if (includeStat) {
+        const batch = writeBatch(db);
+        batch.update(userRef, {
+          likes: exists ? arrayRemove(itemId) : arrayUnion(itemId),
+        });
+        batch.set(
+          statRef,
+          { likes: increment(exists ? -1 : 1) },
+          { merge: true }
+        );
+        await batch.commit();
+      } else {
+        await saveUserOnly();
+      }
     } catch (err: any) {
       if (err?.code === 'not-found') {
         try {
-          await setDoc(
-            userRef,
-            {
-              email: user.email || 'anonimo@radioamble.it',
-              displayName: user.displayName || 'Ascoltatore Amblè',
-              photoURL: user.photoURL || '',
-              createdAt: new Date(),
-              likes: exists ? [] : [itemId],
-            },
-            { merge: true }
-          );
+          await createUserDocFallback();
           return;
         } catch (createErr) {
           console.error('Failed to create user doc while saving like', createErr);
         }
       } else {
-        console.error('Failed to update likes', err);
+        console.error('Failed to update like batch, retrying user doc only:', err);
+        try {
+          await saveUserOnly();
+          return;
+        } catch (retryErr: any) {
+          if (retryErr?.code === 'not-found') {
+            try {
+              await createUserDocFallback();
+              return;
+            } catch (createErr) {
+              console.error('Failed to create user doc on retry', createErr);
+            }
+          } else {
+            console.error('Failed to update user likes on retry', retryErr);
+          }
+        }
       }
       setUserLikes((curr) =>
         exists

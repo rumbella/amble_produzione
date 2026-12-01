@@ -9,6 +9,7 @@ import { db } from './lib/firebase';
 import { doc, getDoc, updateDoc } from 'firebase/firestore';
 import { InfiniteCarousel } from './components/InfiniteCarousel';
 import { ProfilePage } from './components/ProfilePage';
+import { FavoritesPage } from './components/FavoritesPage';
 import { ExploreView } from './components/ExploreView';
 import { ContentGrid, MOCK_FEATURED_SLOTS } from './components/ContentGrid';
 import LongArrowLeft from './components/LongArrowLeft';
@@ -453,12 +454,14 @@ function DjSetView() {
 
   const handleActionClick = (item: any, actionType: string) => {
     if (actionType === 'share') {
-      const slug = item.slug || DJSET_ITEMS.find(d => String(d.id) === String(item.id))?.slug;
+      const matched = DJSET_ITEMS.find(d => String(d.id) === String(item.id) || (item.slug && d.slug === item.slug));
+      const slug = item.slug || matched?.slug;
       if (slug) {
         share({
           path: setPath(slug),
           title: item.title || 'DJ Set',
           text: `Ascolta ${item.title || 'DJ Set'} su Radio Amblè`,
+          statId: matched ? `djset:${matched.id}` : undefined,
         });
       }
     }
@@ -698,6 +701,7 @@ function MusikTalkView() {
                     title: 'Musik & Talk',
                     text: 'Ascolta Musik & Talk su Radio Amblè',
                   }}
+                  statId="musiktalk"
                   variant="pill"
                 />
               </div>
@@ -774,6 +778,7 @@ function SingleMusikTalkEpisodeView() {
     path: currentHref,
     title: `${ep.title} – Musik & Talk`,
     text: `Ascolta ${ep.title} su Radio Amblè`,
+    statId: itemId,
   } : null;
 
   const goToPrev = () => {
@@ -934,7 +939,7 @@ function SingleMusikTalkEpisodeView() {
                 </button>
               </div>
 
-              <ShareButton target={shareTarget} />
+              <ShareButton target={shareTarget} statId={itemId} />
             </div>
           </div>
         </div>
@@ -956,6 +961,7 @@ function HomeView({ homeConfig, liveTrack }: { homeConfig: HomepageConfig; liveT
     path: livePath(),
     title: 'Radio Amblè – in diretta',
     text: 'Ascolta Radio Amblè in diretta',
+    statId: 'radio-amble-live',
   };
 
   const isTouch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
@@ -1086,7 +1092,7 @@ function HomeView({ homeConfig, liveTrack }: { homeConfig: HomepageConfig; liveT
                 )}
               </div>
 
-              <ShareButton target={liveShareTarget} />
+              <ShareButton target={liveShareTarget} statId="radio-amble-live" />
             </div>
           </div>
         </div>
@@ -1519,6 +1525,7 @@ function LegacyMusikTalkEpisodeRedirect() {
               <Route path="/programmi" element={<ProgrammiView />} />
               <Route path="/explore" element={<ExploreView />} />
               <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/profile/preferiti" element={<FavoritesPage />} />
 
               {/* Legacy URL redirects */}
               <Route path="/djset" element={<Navigate to="/set" replace />} />
@@ -1657,7 +1664,7 @@ function LegacyMusikTalkEpisodeRedirect() {
         onOpen={() => nowPlaying?.href && navigate(nowPlaying.href)}
         onClose={stop}
       />
-      {!location.pathname.startsWith('/admin') && <InstallBanner />}
+      {!location.pathname.startsWith('/admin') && !location.pathname.startsWith('/profile') && <InstallBanner />}
       <AppToastHost />
     </div>
   );

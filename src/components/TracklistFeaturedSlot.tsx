@@ -3,6 +3,7 @@ import { FeaturedSlot } from '../types';
 import { usePlayer } from '../contexts/PlayerContext';
 import type { NowPlaying } from './MiniPlayer';
 import { ShareButton } from './ShareButton';
+import { getStatIdFromPath } from '../lib/itemDetails';
 
 export interface TracklistFeaturedSlotProps {
   slot: FeaturedSlot;
@@ -132,6 +133,7 @@ export function TracklistFeaturedSlot({
                     title: `${track.title} – ${(track as any).artist || (track as any).author || slot.title}`,
                     text: `Ascolta ${track.title} su Radio Amblè`,
                   }}
+                  statId={getStatIdFromPath((track as any).href)}
                   size={16}
                   className="shrink-0 text-white/40 hover:text-white"
                 />

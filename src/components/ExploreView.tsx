@@ -4,6 +4,7 @@ import { ContentGrid, MOCK_GRID_ITEMS, MOCK_FEATURED_SLOTS } from './ContentGrid
 import { useScrollMemory } from '../hooks/useScrollMemory';
 import { useShare } from './ShareButton';
 import { livePath, setPath } from '../lib/shareLinks';
+import { getStatIdFromPath } from '../lib/itemDetails';
 
 export function ExploreView() {
   const scrollRef = useScrollMemory();
@@ -11,10 +12,12 @@ export function ExploreView() {
 
   const handleActionClick = (item: any, actionType: string) => {
     if (actionType === 'share') {
+      const path = item?.slug ? setPath(item.slug) : livePath();
       share({
-        path: item?.slug ? setPath(item.slug) : livePath(),
+        path,
         title: item?.title || 'Radio Amblè',
         text: item?.title ? `Ascolta ${item.title} su Radio Amblè` : 'Ascolta Radio Amblè in diretta',
+        statId: getStatIdFromPath(path),
       });
     }
   };

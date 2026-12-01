@@ -1,5 +1,8 @@
-import React, { useEffect, useState } from 'react';
-import { ArrowDown, ArrowUp, Image as ImageIcon, Film, Layers, Plus, Trash2, Save, LogOut } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ArrowDown, ArrowUp, Image as ImageIcon, Film, Layers, Plus, Trash2, Save, LogOut, BarChart3, Copy, Check, RefreshCw } from 'lucide-react';
+import { collection, getDocs } from 'firebase/firestore';
+import { db } from '../lib/firebase';
+import { getLikedItemDetails } from '../lib/itemDetails';
 import { HomeBackground } from '../components/HomeBackground';
 import { PlayerSponsor } from '../components/PlayerSponsor';
 import { FALLBACK_CONFIG, fetchHomepageConfig } from '../hooks/useHomepageConfig';
@@ -253,6 +256,237 @@ function SponsorFields({ sponsor, onChange }: { sponsor: HomeSponsor; onChange: 
   );
 }
 
+/* ---------- Statistiche contenuti (sola lettura) ---------- */
+
+interface StatRow {
+  id: string;
+  title: string;
+  typeLabel: string;
+  likes: number;
+  shares: number;
+}
+
+function csvEscape(value: string | number): string {
+  const str = String(value);
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+function ContentStatsSection() {
+  const [rows, setRows] = useState<StatRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [sortBy, setSortBy] = useState<'likes' | 'shares'>('likes');
+  const [copiedCsv, setCopiedCsv] = useState(false);
+
+  const loadStats = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const snap = await getDocs(collection(db, 'stats'));
+      const list: StatRow[] = snap.docs.map((d) => {
+        const data = d.data();
+        const details = getLikedItemDetails(d.id);
+        return {
+          id: d.id,
+          title: details ? details.title : d.id,
+          typeLabel: details ? details.typeLabel : 'ALTRO',
+          likes: typeof data.likes === 'number' ? data.likes : 0,
+          shares: typeof data.shares === 'number' ? data.shares : 0,
+        };
+      });
+      setRows(list);
+    } catch (err) {
+      console.error('Failed to load stats collection:', err);
+      setError('Impossibile caricare le statistiche da Firestore.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadStats();
+  }, []);
+
+  const sortedRows = useMemo(() => {
+    return [...rows].sort((a, b) => {
+      if (sortBy === 'likes') {
+        return b.likes - a.likes || b.shares - a.shares || a.title.localeCompare(b.title);
+      }
+      return b.shares - a.shares || b.likes - a.likes || a.title.localeCompare(b.title);
+    });
+  }, [rows, sortBy]);
+
+  const totalLikes = useMemo(() => rows.reduce((sum, r) => sum + r.likes, 0), [rows]);
+  const totalShares = useMemo(() => rows.reduce((sum, r) => sum + r.shares, 0), [rows]);
+
+  const handleCopyCsv = async () => {
+    const header = ['Titolo', 'Tipo', 'Like', 'Condivisioni'];
+    const lines = [
+      header.map(csvEscape).join(','),
+      ...sortedRows.map((r) => [r.title, r.typeLabel, r.likes, r.shares].map(csvEscape).join(',')),
+    ];
+    const csv = lines.join('\n');
+
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(csv);
+      ok = true;
+    } catch {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = csv;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        ok = document.execCommand('copy');
+        ta.remove();
+      } catch {
+        ok = false;
+      }
+    }
+
+    if (ok) {
+      setCopiedCsv(true);
+      window.setTimeout(() => setCopiedCsv(false), 2000);
+    }
+  };
+
+  return (
+    <div className="space-y-4 rounded-lg border border-white/10 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <BarChart3 size={16} className="text-white/60" />
+          <h2 className="text-xs uppercase tracking-widest text-white/70 font-semibold">
+            Statistiche contenuti
+          </h2>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={loadStats}
+            disabled={loading}
+            className="flex items-center gap-1.5 rounded-md border border-white/15 px-2.5 py-1.5 text-xs text-white/70 hover:text-white hover:border-white/30 disabled:opacity-40 cursor-pointer"
+            title="Aggiorna statistiche"
+          >
+            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
+            Aggiorna
+          </button>
+          <button
+            type="button"
+            onClick={handleCopyCsv}
+            disabled={sortedRows.length === 0}
+            className="flex items-center gap-1.5 rounded-md bg-white/10 hover:bg-white/15 border border-white/15 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-30 cursor-pointer"
+          >
+            {copiedCsv ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
+            {copiedCsv ? 'CSV copiato' : 'Copia CSV'}
+          </button>
+        </div>
+      </div>
+
+      {/* Totali in cima */}
+      <div className="grid grid-cols-3 gap-2">
+        <div className="rounded-md bg-white/[0.04] border border-white/10 px-3 py-2.5">
+          <p className="text-[10px] uppercase tracking-wider text-white/45">Totale Like</p>
+          <p className="text-xl font-space font-bold text-white mt-0.5">{totalLikes}</p>
+        </div>
+        <div className="rounded-md bg-white/[0.04] border border-white/10 px-3 py-2.5">
+          <p className="text-[10px] uppercase tracking-wider text-white/45">Totale Condivisioni</p>
+          <p className="text-xl font-space font-bold text-white mt-0.5">{totalShares}</p>
+        </div>
+        <div className="rounded-md bg-white/[0.04] border border-white/10 px-3 py-2.5">
+          <p className="text-[10px] uppercase tracking-wider text-white/45">Contenuti</p>
+          <p className="text-xl font-space font-bold text-white mt-0.5">{rows.length}</p>
+        </div>
+      </div>
+
+      {/* Ordinamento */}
+      <div className="flex items-center gap-2 text-xs">
+        <span className="text-white/45">Ordina per:</span>
+        <button
+          type="button"
+          onClick={() => setSortBy('likes')}
+          className={`px-2.5 py-1 rounded border transition-colors cursor-pointer ${
+            sortBy === 'likes'
+              ? 'bg-white text-black border-white font-semibold'
+              : 'bg-white/5 text-white/70 border-white/15 hover:text-white'
+          }`}
+        >
+          Like ↓
+        </button>
+        <button
+          type="button"
+          onClick={() => setSortBy('shares')}
+          className={`px-2.5 py-1 rounded border transition-colors cursor-pointer ${
+            sortBy === 'shares'
+              ? 'bg-white text-black border-white font-semibold'
+              : 'bg-white/5 text-white/70 border-white/15 hover:text-white'
+          }`}
+        >
+          Condivisioni ↓
+        </button>
+      </div>
+
+      {error && <p className="text-xs text-red-400">{error}</p>}
+
+      {loading ? (
+        <p className="text-xs text-white/45 py-4">Caricamento statistiche…</p>
+      ) : sortedRows.length === 0 ? (
+        <p className="text-xs text-white/45 py-4">Nessuna statistica registrata finora.</p>
+      ) : (
+        <div className="overflow-x-auto rounded-md border border-white/10">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-white/[0.04] text-white/50 uppercase tracking-wider text-[10px]">
+              <tr>
+                <th className="px-3 py-2.5 font-medium">Titolo</th>
+                <th className="px-3 py-2.5 font-medium">Tipo</th>
+                <th className="px-3 py-2.5 font-medium text-right">
+                  <button
+                    type="button"
+                    onClick={() => setSortBy('likes')}
+                    className={`uppercase cursor-pointer ${sortBy === 'likes' ? 'text-white font-bold' : 'hover:text-white'}`}
+                  >
+                    Like {sortBy === 'likes' ? '↓' : ''}
+                  </button>
+                </th>
+                <th className="px-3 py-2.5 font-medium text-right">
+                  <button
+                    type="button"
+                    onClick={() => setSortBy('shares')}
+                    className={`uppercase cursor-pointer ${sortBy === 'shares' ? 'text-white font-bold' : 'hover:text-white'}`}
+                  >
+                    Condivisioni {sortBy === 'shares' ? '↓' : ''}
+                  </button>
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-white/5">
+              {sortedRows.map((row) => (
+                <tr key={row.id} className="hover:bg-white/[0.02]">
+                  <td className="px-3 py-2.5 text-white font-medium max-w-[260px] truncate" title={row.title}>
+                    {row.title}
+                  </td>
+                  <td className="px-3 py-2.5">
+                    <span className="text-[10px] font-space tracking-wider text-white/60 bg-white/5 border border-white/10 px-2 py-0.5 rounded uppercase whitespace-nowrap">
+                      {row.typeLabel}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2.5 text-right font-mono text-white/90">{row.likes}</td>
+                  <td className="px-3 py-2.5 text-right font-mono text-white/90">{row.shares}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ---------- Pagina ---------- */
 
 const MODES: { id: HomeBgMode; label: string; Icon: typeof Film }[] = [
@@ -487,6 +721,8 @@ function Editor({ password, onLogout }: { password: string; onLogout: () => void
           {draft.updatedAt && (
             <p className="text-xs text-white/30">Ultimo salvataggio: {new Date(draft.updatedAt).toLocaleString('it-IT')}</p>
           )}
+
+          <ContentStatsSection />
         </section>
 
         {/* Anteprima telefono */}

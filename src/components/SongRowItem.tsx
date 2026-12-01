@@ -82,6 +82,7 @@ export function SongRowItem({
     path: trackPath,
     title: parentTitle ? `${song.title} – ${parentTitle}` : song.title,
     text: `Ascolta ${song.title}${author ? ` di ${author}` : ''} su Radio Amblè`,
+    statId: likeId,
   };
   
   const handleRowClick = () => {

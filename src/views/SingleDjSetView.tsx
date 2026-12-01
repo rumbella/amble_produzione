@@ -131,7 +131,7 @@ export function SingleDjSetView() {
                     <PlayButtonIcon playing={listIsPlaying} loading={listIsLoading} size={16} />
                     <span>{listIsPlaying ? 'PAUSA' : 'ASCOLTA'}</span>
                   </button>
-                  <ShareButton target={shareTarget} variant="pill" />
+                  <ShareButton target={shareTarget} statId={`djset:${playlist.id}`} variant="pill" />
                 </div>
               </div>
             </div>
@@ -180,7 +180,7 @@ export function SingleDjSetView() {
                 </p>
 
                 <div className="mt-3">
-                  <ShareButton target={shareTarget} variant="pill" className="h-9 px-4 text-xs" />
+                  <ShareButton target={shareTarget} statId={`djset:${playlist.id}`} variant="pill" className="h-9 px-4 text-xs" />
                 </div>
               </div>
 

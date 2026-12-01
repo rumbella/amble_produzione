@@ -2,6 +2,7 @@ import React from 'react';
 import { usePlayer } from '../contexts/PlayerContext';
 import type { NowPlaying } from './MiniPlayer';
 import { ShareButton } from './ShareButton';
+import { getStatIdFromPath } from '../lib/itemDetails';
 
 export interface SpotlightTracksSectionProps {
   title?: string;
@@ -124,6 +125,7 @@ export function SpotlightTracksSection({
                     title: `${track.title} – ${track.artist}`,
                     text: `Ascolta ${track.title} di ${track.artist} su Radio Amblè`,
                   }}
+                  statId={getStatIdFromPath(track.href)}
                   size={16}
                   className="shrink-0 text-white/40 hover:text-white"
                 />

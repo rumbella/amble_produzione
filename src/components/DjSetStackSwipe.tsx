@@ -229,6 +229,7 @@ export function DjSetStackSwipe({
                           path: setTrackPath(playlist.slug, song.slug),
                           title: `${song.title} – ${playlist.title}`,
                           text: `Ascolta ${song.title} di ${playlist.author} su Radio Amblè`,
+                          statId: itemId,
                         });
                       }}
                       className="p-1.5 rounded-full hover:bg-white/5 text-white/40 hover:text-white transition-colors"

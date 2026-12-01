@@ -52,6 +52,7 @@ export function SingleDjSetTrackView() {
     path: currentHref,
     title: `${song.title} – ${playlist.title}`,
     text: `Ascolta ${song.title} su Radio Amblè`,
+    statId: itemId,
   } : null;
 
   const goToPrev = () => {
@@ -225,7 +226,7 @@ export function SingleDjSetTrackView() {
               </button>
             </div>
 
-            <ShareButton target={shareTarget} />
+            <ShareButton target={shareTarget} statId={itemId} />
           </div>
         </div>
         </div>

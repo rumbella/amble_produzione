@@ -3,7 +3,6 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Tutto chiuso di default
     match /{document=**} {
       allow read, write: if false;
     }
@@ -12,10 +11,10 @@ service cloud.firestore {
     function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
     function incoming() { return request.resource.data; }
     function existing() { return resource.data; }
+    function userPath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
 
-    // Campi ammessi nella scheda utente
     function allowedKeys() {
-      return ['email', 'displayName', 'photoURL', 'createdAt', 'likes'];
+      return ['email', 'displayName', 'photoURL', 'createdAt', 'likes', 'shares'];
     }
 
     function isValidUser(data) {
@@ -25,23 +24,67 @@ service cloud.firestore {
         && data.likes is list && data.likes.size() <= 1000
         && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 100))
         && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 2048))
-        && (!('createdAt' in data) || data.createdAt is timestamp);
+        && (!('createdAt' in data) || data.createdAt is timestamp)
+        && (!('shares' in data) || (data.shares is int && data.shares >= 0));
     }
 
     match /users/{userId} {
-      // Ognuno legge solo la propria scheda
       allow read: if isOwner(userId);
 
-      // Creazione: solo la propria, con campi validi
-      allow create: if isOwner(userId) && isValidUser(incoming());
+      allow create: if isOwner(userId)
+        && isValidUser(incoming())
+        && incoming().get('shares', 0) <= 1;
 
-      // Aggiornamento: like, nome, foto (e email/createdAt durante la registrazione)
+      // shares può solo restare uguale o crescere di 1
       allow update: if isOwner(userId)
         && isValidUser(incoming())
-        && incoming().diff(existing()).affectedKeys().hasOnly(allowedKeys());
+        && incoming().diff(existing()).affectedKeys().hasOnly(allowedKeys())
+        && incoming().get('shares', 0) in [existing().get('shares', 0), existing().get('shares', 0) + 1];
 
-      // Eliminazione account: solo la propria scheda
       allow delete: if isOwner(userId);
+    }
+
+    // Contatori pubblici per contenuto
+    function prevLikes() { return resource == null ? 0 : resource.data.get('likes', 0); }
+    function prevShares() { return resource == null ? 0 : resource.data.get('shares', 0); }
+    function newLikes() { return incoming().get('likes', 0); }
+    function newShares() { return incoming().get('shares', 0); }
+
+    function userHadLike(itemId) {
+      return exists(userPath()) && (itemId in get(userPath()).data.likes);
+    }
+    function userHasLikeAfter(itemId) {
+      return itemId in getAfter(userPath()).data.likes;
+    }
+    function userSharesBefore() {
+      return exists(userPath()) ? get(userPath()).data.get('shares', 0) : 0;
+    }
+
+    // +1 like: solo se nello stesso batch il like entra nella scheda utente
+    function likeUp(itemId) {
+      return newLikes() == prevLikes() + 1 && newShares() == prevShares()
+        && !userHadLike(itemId) && userHasLikeAfter(itemId);
+    }
+    // -1 like: solo se nello stesso batch il like esce dalla scheda utente
+    function likeDown(itemId) {
+      return newLikes() == prevLikes() - 1 && newShares() == prevShares()
+        && userHadLike(itemId) && !userHasLikeAfter(itemId);
+    }
+    // +1 condivisione: solo se nello stesso batch cresce di 1 anche shares dell'utente
+    function shareUp() {
+      return newShares() == prevShares() + 1 && newLikes() == prevLikes()
+        && getAfter(userPath()).data.get('shares', 0) == userSharesBefore() + 1;
+    }
+
+    match /stats/{itemId} {
+      allow read: if true;
+      allow create, update: if isSignedIn()
+        && itemId.size() <= 128
+        && incoming().keys().hasOnly(['likes', 'shares'])
+        && newLikes() is int && newShares() is int
+        && newLikes() >= 0 && newShares() >= 0
+        && (likeUp(itemId) || likeDown(itemId) || shareUp());
+      allow delete: if false;
     }
   }
 }
