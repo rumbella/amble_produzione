@@ -5,6 +5,9 @@ import { PlayButtonIcon } from './PlayButtonIcon';
 import { useSwipe } from '../hooks/useSwipe';
 import { USE_VINYL_MINI } from '../config/ui';
 import { ensureVinylStyle } from './VinylPlayButton';
+import { LikeButton } from './LikeButton';
+import { usePlayer } from '../contexts/PlayerContext';
+import { getStatIdFromPath } from '../lib/itemDetails';
 
 export interface NowPlaying {
   /** Titolo del brano / episodio / "Diretta" */
@@ -27,6 +30,17 @@ interface MiniPlayerProps {
   onClose: () => void;
 }
 
+function isLikeableItemId(id?: string): id is string {
+  if (!id) return false;
+  return (
+    id === 'radio-amble-live' ||
+    id.startsWith('djset_track:') ||
+    id.startsWith('playlist_song:') ||
+    id.startsWith('podcast_episode:') ||
+    id.startsWith('musiktalk_ep:')
+  );
+}
+
 /**
  * Barra di riproduzione compatta, visibile in tutte le pagine mentre qualcosa suona.
  * Posizionamento: su mobile sopra la nav in basso (usa la variabile CSS --bottom-nav-h, default 64px),
@@ -34,6 +48,11 @@ interface MiniPlayerProps {
  */
 export function MiniPlayer({ visible, meta, playing, loading, onToggle, onOpen, onClose }: MiniPlayerProps) {
   ensureVinylStyle();
+  const { userLikes, toggleLike } = usePlayer();
+  const resolvedId = meta?.href ? getStatIdFromPath(meta.href) : undefined;
+  const likeItemId = isLikeableItemId(resolvedId) ? resolvedId : undefined;
+  const isLiked = likeItemId ? userLikes.includes(likeItemId) : false;
+
   const isTouch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
   const swipeRef = useSwipe<HTMLDivElement>(
     {
@@ -93,6 +112,22 @@ export function MiniPlayer({ visible, meta, playing, loading, onToggle, onOpen, 
                 )}
               </span>
             </button>
+
+            {likeItemId && (
+              <LikeButton
+                itemId={likeItemId}
+                isLiked={isLiked}
+                onToggle={toggleLike}
+                size={17}
+                strokeWidth={isLiked ? 2.4 : 1.75}
+                className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+                  isLiked ? 'text-[#ff2e55]' : 'text-white/60 hover:text-white'
+                }`}
+                iconClassName={isLiked ? 'fill-[#ff2e55]' : ''}
+                title={isLiked ? 'Rimuovi dai preferiti' : 'Aggiungi ai preferiti'}
+                ariaLabel={isLiked ? 'Rimuovi dai preferiti' : 'Aggiungi ai preferiti'}
+              />
+            )}
 
             <button
               type="button"

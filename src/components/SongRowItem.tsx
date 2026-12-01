@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import { motion, AnimatePresence } from 'motion/react';
-import { Play, Pause, Heart, MoreHorizontal, Share2, Link2 } from 'lucide-react';
+import { Play, Pause, MoreHorizontal, Share2, Link2 } from 'lucide-react';
 import { usePlayer } from '../contexts/PlayerContext';
 import type { NowPlaying } from './MiniPlayer';
 import { useShare } from './ShareButton';
+import { LikeButton } from './LikeButton';
 import {
   setTrackPath,
   playlistTrackPath,
@@ -99,11 +100,6 @@ export function SongRowItem({
     });
   };
 
-  const handleLikeClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    onLikeToggle(likeId);
-  };
-
   const handleShareClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     setShowMenu(false);
@@ -186,13 +182,17 @@ export function SongRowItem({
         </span>
 
         {/* Like Heart Button */}
-        <button
-          onClick={handleLikeClick}
-          className={`p-2 rounded-full hover:bg-white/5 transition-colors cursor-pointer ${isLiked ? 'text-[#ff2e55]' : 'text-white/40 hover:text-white'}`}
+        <LikeButton
+          itemId={likeId}
+          isLiked={isLiked}
+          onToggle={onLikeToggle}
+          stopPropagation
+          size={16}
+          className={`p-2 rounded-full hover:bg-white/5 transition-colors cursor-pointer flex items-center justify-center ${isLiked ? 'text-[#ff2e55]' : 'text-white/40 hover:text-white'}`}
+          iconClassName={isLiked ? 'fill-current' : ''}
           title="Mi piace"
-        >
-          <Heart size={16} className={isLiked ? "fill-current" : ""} />
-        </button>
+          ariaLabel={isLiked ? 'Rimuovi dai preferiti' : 'Mi piace'}
+        />
 
         {/* Share Button */}
         <button
@@ -234,13 +234,19 @@ export function SongRowItem({
                   <Play size={14} />
                   <span>{isCurrentPlaying ? 'Pausa' : 'Riproduci ora'}</span>
                 </button>
-                <button
-                  onClick={handleLikeClick}
+                <LikeButton
+                  itemId={likeId}
+                  isLiked={isLiked}
+                  onToggle={onLikeToggle}
+                  stopPropagation
+                  onAfterClick={() => setShowMenu(false)}
+                  size={14}
                   className="w-full text-left text-xs sm:text-sm text-white/80 hover:text-white hover:bg-white/5 px-3 py-2 rounded-xl transition-colors flex items-center gap-2"
+                  iconClassName={isLiked ? 'fill-current text-[#ff2e55]' : ''}
+                  ariaLabel={isLiked ? 'Rimuovi preferiti' : 'Aggiungi preferiti'}
                 >
-                  <Heart size={14} className={isLiked ? "fill-current text-[#ff2e55]" : ""} />
                   <span>{isLiked ? 'Rimuovi preferiti' : 'Aggiungi preferiti'}</span>
-                </button>
+                </LikeButton>
                 <button
                   onClick={handleShareClick}
                   className="w-full text-left text-xs sm:text-sm text-white/80 hover:text-white hover:bg-white/5 px-3 py-2 rounded-xl transition-colors flex items-center gap-2"

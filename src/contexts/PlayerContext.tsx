@@ -6,6 +6,7 @@ import { useAuth } from './AuthContext';
 import type { NowPlaying } from '../components/MiniPlayer';
 import { useMediaSession } from '../hooks/useMediaSession';
 import { showToast } from '../components/AppToast';
+import { celebrateLikeMilestone } from '../lib/likeMilestones';
 
 export const RETURN_TO_STORAGE_KEY = 'ra_return_to';
 
@@ -20,7 +21,7 @@ export interface PlayerContextType {
   pauseTrack: () => void;
   stop: () => void;
   userLikes: string[];
-  toggleLike: (itemId: string) => Promise<void>;
+  toggleLike: (itemId: string, originRect?: DOMRect | null) => Promise<void>;
   streamUrl: string;
 }
 
@@ -44,6 +45,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [currentTrackUrl, setCurrentTrackUrl] = useState<string | null>(null);
   const [nowPlaying, setNowPlaying] = useState<NowPlaying | null>(null);
   const [userLikes, setUserLikes] = useState<string[]>([]);
+  const confirmedLikesRef = useRef<Set<string>>(new Set());
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const playAttemptRef = useRef(0);
 
@@ -65,15 +67,20 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
           const snap = await getDoc(userRef);
           if (snap.exists()) {
             const data = snap.data();
-            setUserLikes(data.likes || []);
+            const likes: string[] = Array.isArray(data.likes) ? data.likes : [];
+            confirmedLikesRef.current = new Set(likes);
+            setUserLikes(likes);
           } else {
+            confirmedLikesRef.current = new Set();
             setUserLikes([]);
           }
         } catch (err) {
           console.error("Failed to load user likes", err);
+          confirmedLikesRef.current = new Set();
           setUserLikes([]);
         }
       } else {
+        confirmedLikesRef.current = new Set();
         setUserLikes([]);
       }
     }
@@ -157,7 +164,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     onStop: stop,
   });
 
-  const toggleLike = async (itemId: string) => {
+  const toggleLike = async (itemId: string, originRect?: DOMRect | null) => {
     if (!user) {
       const currentPath = window.location.pathname;
       if (currentPath !== '/profile' && !currentPath.startsWith('/admin')) {
@@ -205,6 +212,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       });
     };
 
+    const onLikeSaved = () => {
+      if (exists) {
+        confirmedLikesRef.current.delete(itemId);
+      } else {
+        confirmedLikesRef.current.add(itemId);
+        void celebrateLikeMilestone(user.uid, confirmedLikesRef.current.size, originRect);
+      }
+    };
+
     try {
       let includeStat = canWriteStat;
       if (exists && canWriteStat) {
@@ -230,10 +246,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       } else {
         await saveUserOnly();
       }
+      onLikeSaved();
     } catch (err: any) {
       if (err?.code === 'not-found') {
         try {
           await createUserDocFallback();
+          onLikeSaved();
           return;
         } catch (createErr) {
           console.error('Failed to create user doc while saving like', createErr);
@@ -242,11 +260,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         console.error('Failed to update like batch, retrying user doc only:', err);
         try {
           await saveUserOnly();
+          onLikeSaved();
           return;
         } catch (retryErr: any) {
           if (retryErr?.code === 'not-found') {
             try {
               await createUserDocFallback();
+              onLikeSaved();
               return;
             } catch (createErr) {
               console.error('Failed to create user doc on retry', createErr);

@@ -5,6 +5,7 @@ import { ArrowLeft, Disc3, Heart, Mic, Music, Radio, Sparkles } from 'lucide-rea
 import { useAuth } from '../contexts/AuthContext';
 import { usePlayer } from '../contexts/PlayerContext';
 import { getLikedItemDetails, type ItemCategory, type ItemDetails } from '../lib/itemDetails';
+import { LikeButton } from './LikeButton';
 
 export function CategoryIcon({ category }: { category: ItemCategory }) {
   switch (category) {
@@ -31,7 +32,7 @@ export function FavoriteRow({
   itemId: string;
   details: ItemDetails;
   onOpen: (path: string) => void;
-  onToggleLike: (id: string) => void;
+  onToggleLike: (id: string, originRect?: DOMRect | null) => void;
 }) {
   return (
     <div className="glass-panel hover:bg-white/5 p-4 flex items-center gap-4 transition-all group">
@@ -57,15 +58,17 @@ export function FavoriteRow({
         <span className="text-[8px] font-space tracking-wider text-white/40 bg-white/5 border border-white/5 px-2 py-0.5 rounded-full uppercase">
           {details.typeLabel}
         </span>
-        <button
-          type="button"
-          onClick={() => onToggleLike(itemId)}
-          className="p-1.5 hover:scale-115 transition-transform text-[#ff4646] hover:text-white/40 cursor-pointer"
+        <LikeButton
+          itemId={itemId}
+          isLiked={true}
+          onToggle={onToggleLike}
+          size={16}
+          strokeWidth={2.5}
+          className="p-1.5 hover:scale-115 transition-transform text-[#ff4646] hover:text-white/40 cursor-pointer flex items-center justify-center"
+          iconClassName="fill-[#ff4646]"
           title="Rimuovi dai preferiti"
-          aria-label="Rimuovi dai preferiti"
-        >
-          <Heart size={16} strokeWidth={2.5} className="fill-[#ff4646]" />
-        </button>
+          ariaLabel="Rimuovi dai preferiti"
+        />
       </div>
     </div>
   );

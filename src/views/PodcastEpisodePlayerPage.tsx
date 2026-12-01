@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { motion } from 'motion/react';
-import { SkipBack, SkipForward, Heart } from 'lucide-react';
+import { SkipBack, SkipForward } from 'lucide-react';
 import { PODCAST_ITEMS, getPodcastSongs } from '../data/podcasts';
 import PlayerTicker from '../components/PlayerTicker';
 import { PlayButtonIcon } from '../components/PlayButtonIcon';
@@ -17,6 +17,7 @@ import { ContentNotFound } from '../components/ContentNotFound';
 import { podcastPath, podcastEpisodePath } from '../lib/shareLinks';
 import { VinylPlayButton } from '../components/VinylPlayButton';
 import { USE_VINYL_PLAY } from '../config/ui';
+import { LikeButton } from '../components/LikeButton';
 
 export function PodcastEpisodePlayerPage() {
   const { isPlaying, isLoading, togglePlay, playTrack, userLikes, toggleLike, currentTrackUrl } = usePlayer();
@@ -168,13 +169,16 @@ export function PodcastEpisodePlayerPage() {
           </p>
 
           <div className="flex items-center justify-between w-full max-w-[320px]">
-            <button 
-              onClick={() => toggleLike(itemId)}
+            <LikeButton
+              itemId={itemId}
+              isLiked={isLiked}
+              onToggle={toggleLike}
+              size={22}
+              strokeWidth={isLiked ? 2.5 : 1}
               className={`p-2 transition-transform hover:scale-110 flex items-center justify-center ${isLiked ? 'text-white' : 'text-white/80'}`}
-              aria-label="Like"
-            >
-              <Heart size={22} strokeWidth={isLiked ? 2.5 : 1} className={isLiked ? "fill-white" : ""} />
-            </button>
+              iconClassName={isLiked ? 'fill-white' : ''}
+              ariaLabel="Like"
+            />
 
             <div className="flex items-center justify-center gap-2 sm:gap-4 w-full">
               <button 

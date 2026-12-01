@@ -43,6 +43,8 @@ import { useLiveNowPlaying, type LiveTrack } from './hooks/useLiveNowPlaying';
 import { VinylPlayButton } from './components/VinylPlayButton';
 import { USE_VINYL_PLAY } from './config/ui';
 import { AppToastHost } from './components/AppToast';
+import { FloatingHeartsProvider } from './components/FloatingHearts';
+import { LikeButton } from './components/LikeButton';
 import {
   livePath,
   setPath,
@@ -895,13 +897,16 @@ function SingleMusikTalkEpisodeView() {
             </p>
 
             <div className="flex items-center justify-between w-full max-w-[320px]">
-              <button 
-                onClick={() => toggleLike(itemId)}
+              <LikeButton
+                itemId={itemId}
+                isLiked={isLiked}
+                onToggle={toggleLike}
+                size={22}
+                strokeWidth={isLiked ? 2.5 : 1}
                 className={`p-2 transition-transform hover:scale-110 flex items-center justify-center ${isLiked ? 'text-white' : 'text-white/80'}`}
-                aria-label="Like"
-              >
-                <Heart size={22} strokeWidth={isLiked ? 2.5 : 1} className={isLiked ? "fill-white" : ""} />
-              </button>
+                iconClassName={isLiked ? 'fill-white' : ''}
+                ariaLabel="Like"
+              />
 
               <div className="flex items-center justify-center gap-2 sm:gap-4 w-full">
                 <button 
@@ -1047,13 +1052,16 @@ function HomeView({ homeConfig, liveTrack }: { homeConfig: HomepageConfig; liveT
             </div>
 
             <div className="flex items-center justify-between w-full max-w-[260px]">
-              <button 
-                onClick={() => toggleLike(itemId)}
+              <LikeButton
+                itemId={itemId}
+                isLiked={isLiked}
+                onToggle={toggleLike}
+                size={22}
+                strokeWidth={isLiked ? 2.5 : 1}
                 className={`p-2 transition-transform hover:scale-110 flex items-center justify-center ${isLiked ? 'text-white' : 'text-white/80'}`}
-                aria-label="Like"
-              >
-                <Heart size={22} strokeWidth={isLiked ? 2.5 : 1} className={isLiked ? "fill-white" : ""} />
-              </button>
+                iconClassName={isLiked ? 'fill-white' : ''}
+                ariaLabel="Like"
+              />
 
               <div className="relative flex items-center justify-center">
                 {isStreamPlaying && (
@@ -1680,7 +1688,9 @@ export default function App() {
           <AdminHome />
         ) : (
           <PlayerProvider>
-            <AppContent />
+            <FloatingHeartsProvider>
+              <AppContent />
+            </FloatingHeartsProvider>
           </PlayerProvider>
         )}
       </AuthProvider>

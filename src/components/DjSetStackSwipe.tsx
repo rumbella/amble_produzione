@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { Heart, Share2, ChevronLeft, ChevronRight, ListMusic } from 'lucide-react';
+import { Share2, ChevronLeft, ChevronRight, ListMusic } from 'lucide-react';
 import { Song, PlaylistItem } from '../types';
 import { usePlayer } from '../contexts/PlayerContext';
 import { PlayButtonIcon } from './PlayButtonIcon';
 import type { NowPlaying } from './MiniPlayer';
 import { useShare } from './ShareButton';
 import { setTrackPath } from '../lib/shareLinks';
+import { LikeButton } from './LikeButton';
 
 export interface DjSetStackSwipeProps {
   songsList: Song[];
@@ -211,16 +212,17 @@ export function DjSetStackSwipe({
                   </div>
 
                   <div className="flex items-center gap-1">
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onLikeToggle(itemId);
-                      }}
-                      className={`p-1.5 rounded-full hover:bg-white/5 transition-colors ${isLiked ? 'text-[#ff2e55]' : 'text-white/40 hover:text-white'}`}
+                    <LikeButton
+                      itemId={itemId}
+                      isLiked={isLiked}
+                      onToggle={onLikeToggle}
+                      stopPropagation
+                      size={16}
+                      className={`p-1.5 rounded-full hover:bg-white/5 transition-colors flex items-center justify-center ${isLiked ? 'text-[#ff2e55]' : 'text-white/40 hover:text-white'}`}
+                      iconClassName={isLiked ? 'fill-[#ff2e55]' : ''}
                       title="Mi piace"
-                    >
-                      <Heart size={16} className={isLiked ? "fill-[#ff2e55]" : ""} />
-                    </button>
+                      ariaLabel={isLiked ? 'Rimuovi dai preferiti' : 'Mi piace'}
+                    />
 
                     <button
                       onClick={(e) => {

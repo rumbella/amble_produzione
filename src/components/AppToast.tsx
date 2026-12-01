@@ -52,7 +52,7 @@ export function AppToastHost() {
       {toast && (
         <motion.div
           key={toast.id}
-          className={`fixed z-[85] left-1/2 -translate-x-1/2 rounded-full text-xs font-semibold px-4 py-2.5 flex items-center gap-2 shadow-xl max-w-[90vw] whitespace-nowrap ${
+          className={`fixed z-[85] left-1/2 -translate-x-1/2 rounded-2xl text-xs font-semibold px-4 py-2.5 flex items-center gap-2 shadow-xl max-w-[92vw] ${
             toast.tone === 'error'
               ? 'bg-red-600 text-white border border-red-400/40'
               : toast.tone === 'success'
@@ -74,7 +74,7 @@ export function AppToastHost() {
           ) : (
             <Info size={14} className="shrink-0" />
           )}
-          <span className="truncate">{toast.message}</span>
+          <span className="leading-snug">{toast.message}</span>
         </motion.div>
       )}
     </AnimatePresence>,
