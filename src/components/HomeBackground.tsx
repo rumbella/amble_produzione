@@ -25,6 +25,13 @@ interface NetworkSnapshot {
 
 type DebugBranch = 'autoplay' | 'risparmio dati' | 'poster';
 
+interface BgDebugCounters {
+  renderCount: number;
+  loadCalls: number;
+  srcSetCount: number;
+  mountCount: number;
+}
+
 function readNetworkInfo(): NetworkSnapshot {
   try {
     const conn = (navigator as Navigator & { connection?: NetworkInformationLike }).connection;
@@ -59,27 +66,43 @@ function isAdminPreviewRoute(): boolean {
   }
 }
 
+function serializeBgItems(items: HomeMediaItem[]): string {
+  return JSON.stringify(
+    items.map((i) => ({
+      type: i.type,
+      url: i.url,
+      poster: i.poster ?? '',
+      duration: i.duration ?? null,
+    })),
+  );
+}
+
 interface BgVideoProps {
-  item: HomeMediaItem;
+  url: string;
+  poster: string;
   loop: boolean;
   deferAutoplay: boolean;
   onEnded: () => void;
   onUserActivated: () => void;
   activeVideoRef: React.MutableRefObject<HTMLVideoElement | null>;
   lastPlayRef: React.MutableRefObject<string>;
+  countersRef: React.MutableRefObject<BgDebugCounters>;
 }
 
-function BgVideo({
-  item,
+const BgVideo = React.memo(function BgVideo({
+  url,
+  poster,
   loop,
   deferAutoplay,
   onEnded,
   onUserActivated,
   activeVideoRef,
   lastPlayRef,
+  countersRef,
 }: BgVideoProps) {
   const localRef = useRef<HTMLVideoElement | null>(null);
-  const lastLoadedSrcRef = useRef<string | null>(null);
+  // Inizializzato all'URL già passato come attributo src sul <video>: evita load() al primo mount
+  const loadedUrlRef = useRef<string>(url);
   const deferAutoplayRef = useRef(deferAutoplay);
   const onUserActivatedRef = useRef(onUserActivated);
   const playingInFlightRef = useRef(false);
@@ -89,6 +112,10 @@ function BgVideo({
 
   const setVideoRef = useCallback(
     (el: HTMLVideoElement | null) => {
+      if (el && el !== localRef.current) {
+        countersRef.current.mountCount += 1;
+        countersRef.current.srcSetCount += 1;
+      }
       if (localRef.current && activeVideoRef.current === localRef.current && el === null) {
         activeVideoRef.current = null;
       }
@@ -97,9 +124,10 @@ function BgVideo({
         activeVideoRef.current = el;
       }
     },
-    [activeVideoRef],
+    [activeVideoRef, countersRef],
   );
 
+  // Dipende SOLO dalla stringa url: mai da oggetti di configurazione o stati del parent
   useEffect(() => {
     const v = localRef.current;
     if (!v) return;
@@ -212,7 +240,9 @@ function BgVideo({
         if (disposed || deferAutoplayRef.current) return;
         if (v.paused || v.currentTime <= t0 + 0.01) {
           armGestureRetry();
-          attemptPlay(false);
+          if (v.paused) {
+            attemptPlay(false);
+          }
         }
       }, STUCK_CHECK_MS);
     };
@@ -239,12 +269,16 @@ function BgVideo({
       }
     };
 
-    // Obbligatorio prima di load()/play() su Android Chrome e iOS Safari
+    // Obbligatorio prima di play() su Android Chrome e iOS Safari
     applyMutedAttributes(v);
 
-    // video.load() solo al cambio di src
-    if (lastLoadedSrcRef.current !== item.url) {
-      lastLoadedSrcRef.current = item.url;
+    // Chiama video.load() SOLO se la stringa URL cambia davvero sullo stesso elemento già montato
+    // (mai al primo mount: evita di interrompere la pipeline avviata da <video src={url} autoPlay>)
+    if (loadedUrlRef.current !== url) {
+      loadedUrlRef.current = url;
+      v.src = url;
+      countersRef.current.srcSetCount += 1;
+      countersRef.current.loadCalls += 1;
       v.load();
     }
 
@@ -280,7 +314,8 @@ function BgVideo({
       v.removeEventListener('timeupdate', handleTimeUpdate);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [item.url, lastPlayRef]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [url]);
 
   // Gestione non distruttiva: lascia che il browser riempia il buffer
   const handleBufferingEvent = useCallback(() => {
@@ -289,14 +324,15 @@ function BgVideo({
 
   return (
     <video
+      key={url}
       ref={setVideoRef}
-      src={item.url}
-      poster={item.poster}
+      src={url}
+      poster={poster || undefined}
       muted
       playsInline
       autoPlay={!deferAutoplay}
       loop={loop}
-      preload={deferAutoplay ? (item.poster ? 'none' : 'metadata') : 'auto'}
+      preload={deferAutoplay ? (poster ? 'none' : 'metadata') : 'auto'}
       disablePictureInPicture
       controls={false}
       onEnded={onEnded}
@@ -305,13 +341,14 @@ function BgVideo({
       className="absolute inset-0 w-full h-full object-cover"
     />
   );
-}
+});
 
 interface DebugOverlayProps {
   activeVideoRef: React.MutableRefObject<HTMLVideoElement | null>;
   lastPlayRef: React.MutableRefObject<string>;
-  fallbackSrc: string;
-  branch: DebugBranch;
+  countersRef: React.MutableRefObject<BgDebugCounters>;
+  fallbackSrcRef: React.MutableRefObject<string>;
+  branchRef: React.MutableRefObject<DebugBranch>;
 }
 
 interface DebugMetrics {
@@ -328,13 +365,19 @@ interface DebugMetrics {
   error: string;
   lastPlay: string;
   branch: DebugBranch;
+  renderCount: number;
+  loadCalls: number;
+  srcSetCount: number;
+  mountCount: number;
 }
 
-function HomeBackgroundDebugOverlay({
+// Stato strettamente locale: il tick da 1s aggiorna solo questo riquadro, mai HomeBackground o <video>
+const HomeBackgroundDebugOverlay = React.memo(function HomeBackgroundDebugOverlay({
   activeVideoRef,
   lastPlayRef,
-  fallbackSrc,
-  branch,
+  countersRef,
+  fallbackSrcRef,
+  branchRef,
 }: DebugOverlayProps) {
   const collect = useCallback((): DebugMetrics => {
     const net = readNetworkInfo();
@@ -359,8 +402,10 @@ function HomeBackgroundDebugOverlay({
       errorText = `code=${v.error.code}${v.error.message ? ` (${v.error.message})` : ''}`;
     }
 
+    const counters = countersRef.current;
+
     return {
-      src: v?.currentSrc || v?.getAttribute('src') || fallbackSrc || '-',
+      src: v?.currentSrc || v?.getAttribute('src') || fallbackSrcRef.current || '-',
       saveData: net.saveData === null ? 'n/a' : String(net.saveData),
       effectiveType: net.effectiveType ?? 'n/a',
       downlink: net.downlink === null ? 'n/a' : `${net.downlink} Mbps`,
@@ -372,9 +417,13 @@ function HomeBackgroundDebugOverlay({
       buffered: bufferedEnd,
       error: errorText,
       lastPlay: lastPlayRef.current,
-      branch,
+      branch: branchRef.current,
+      renderCount: counters.renderCount,
+      loadCalls: counters.loadCalls,
+      srcSetCount: counters.srcSetCount,
+      mountCount: counters.mountCount,
     };
-  }, [activeVideoRef, lastPlayRef, fallbackSrc, branch]);
+  }, [activeVideoRef, lastPlayRef, countersRef, fallbackSrcRef, branchRef]);
 
   const [metrics, setMetrics] = useState<DebugMetrics>(collect);
 
@@ -400,40 +449,86 @@ function HomeBackgroundDebugOverlay({
       <div>currentTime: {metrics.currentTime} | buffered: {metrics.buffered}</div>
       <div>error: {metrics.error}</div>
       <div>lastPlay: {metrics.lastPlay} | branch: {metrics.branch}</div>
+      <div>
+        render: {metrics.renderCount} | load() calls: {metrics.loadCalls} | src set: {metrics.srcSetCount} | mount: {metrics.mountCount}
+      </div>
     </div>,
     document.body,
   );
+});
+
+interface HomeBackgroundPrimitiveProps {
+  itemsJson: string;
+  imageDuration: number;
+  overlay: number;
 }
 
-export function HomeBackground({ config }: { config: HomepageConfig }) {
-  const items = useMemo(() => activeItems(config), [config]);
-  const [netInfo, setNetInfo] = useState<NetworkSnapshot>(readNetworkInfo);
+const HomeBackgroundInner = React.memo(function HomeBackgroundInner({
+  itemsJson,
+  imageDuration,
+  overlay,
+}: HomeBackgroundPrimitiveProps) {
+  const countersRef = useRef<BgDebugCounters>({
+    renderCount: 0,
+    loadCalls: 0,
+    srcSetCount: 0,
+    mountCount: 0,
+  });
+  countersRef.current.renderCount += 1;
+
+  const items = useMemo<HomeMediaItem[]>(() => {
+    try {
+      const parsed = JSON.parse(itemsJson) as Array<{
+        type: 'image' | 'video';
+        url: string;
+        poster: string;
+        duration: number | null;
+      }>;
+      return parsed.map((p, idx) => ({
+        id: `${p.url}-${idx}`,
+        type: p.type,
+        url: p.url,
+        poster: p.poster || undefined,
+        duration: p.duration ?? undefined,
+      }));
+    } catch {
+      return [];
+    }
+  }, [itemsJson]);
+
+  // Solo booleano dataSaver: variazioni di downlink/rtt su 4G non causano re-render
+  const [dataSaver, setDataSaver] = useState<boolean>(() => isDataSaverNetwork(readNetworkInfo()));
   const [userActivated, setUserActivated] = useState(false);
   const [index, setIndex] = useState(0);
 
   const activeVideoRef = useRef<HTMLVideoElement | null>(null);
   const lastPlayRef = useRef<string>('idle');
+  const fallbackSrcRef = useRef<string>('');
+  const branchRef = useRef<DebugBranch>('poster');
   const debugEnabled = useMemo(isDebugBgEnabled, []);
   const isAdmin = useMemo(isAdminPreviewRoute, []);
 
-  // Aggiorna stato rete se cambia durante la sessione
+  // Aggiorna stato risparmio dati solo se cambia davvero il booleano
   useEffect(() => {
     const conn = (navigator as Navigator & { connection?: NetworkInformationLike }).connection;
     if (!conn?.addEventListener) return;
-    const onChange = () => setNetInfo(readNetworkInfo());
+    const onChange = () => {
+      const nextSaver = isDataSaverNetwork(readNetworkInfo());
+      setDataSaver((prev) => (prev === nextSaver ? prev : nextSaver));
+    };
     conn.addEventListener('change', onChange);
     return () => conn.removeEventListener?.('change', onChange);
   }, []);
 
-  // Nuova configurazione => si riparte dal primo elemento
+  // Reset indice solo quando cambiano davvero i media attivi (stringa primitiva)
   useEffect(() => {
     setIndex(0);
-  }, [items]);
+  }, [itemsJson]);
 
   const count = items.length;
   const current = items[index % Math.max(count, 1)];
-  const slideKey = current ? `${current.id}-${index}` : 'empty';
   const isSlideshow = count > 1;
+  const slideKey = current ? (isSlideshow ? `${current.url}-${index}` : current.url) : 'empty';
   const allImages = items.every((i) => i.type === 'image');
   const useWebGL = isSlideshow && allImages;
 
@@ -441,8 +536,11 @@ export function HomeBackground({ config }: { config: HomepageConfig }) {
     if (count > 1) setIndex((i) => (i + 1) % count);
   }, [count]);
 
+  const handleUserActivated = useCallback(() => {
+    setUserActivated(true);
+  }, []);
+
   const isVideo = current?.type === 'video';
-  const dataSaver = isDataSaverNetwork(netInfo);
   const deferAutoplay = isVideo && dataSaver && !userActivated;
 
   const branch: DebugBranch = !isVideo
@@ -452,6 +550,9 @@ export function HomeBackground({ config }: { config: HomepageConfig }) {
         ? 'poster'
         : 'risparmio dati'
       : 'autoplay';
+
+  fallbackSrcRef.current = current?.url ?? '';
+  branchRef.current = branch;
 
   const handleManualPlayClick = useCallback(() => {
     setUserActivated(true);
@@ -479,33 +580,30 @@ export function HomeBackground({ config }: { config: HomepageConfig }) {
     }
   }, []);
 
-  // Timer dello slideshow
-  useEffect(() => {
-    if (!current || !isSlideshow) return;
+  const currentUrl = current?.url ?? '';
+  const currentDuration = current?.duration;
 
-    let seconds: number;
-    if (!isVideo || deferAutoplay) {
-      seconds = current.duration ?? config.imageDuration;
-    } else {
-      // Video che gira: avanza a fine video (onEnded) oppure alla durata impostata
-      seconds = current.duration ?? VIDEO_SAFETY_CAP_S;
-    }
+  // Timer dello slideshow (dipende solo da valori primitivi)
+  useEffect(() => {
+    if (!currentUrl || !isSlideshow) return;
+
+    const seconds = !isVideo || deferAutoplay ? (currentDuration ?? imageDuration) : (currentDuration ?? VIDEO_SAFETY_CAP_S);
     const t = window.setTimeout(next, Math.max(seconds, 2) * 1000);
     return () => window.clearTimeout(t);
-  }, [slideKey, isSlideshow, isVideo, deferAutoplay, config.imageDuration, current, next]);
+  }, [slideKey, currentUrl, currentDuration, isSlideshow, isVideo, deferAutoplay, imageDuration, next]);
 
   // Precarica la prossima immagine (i video no: consumerebbero dati su mobile)
   useEffect(() => {
-    if (!isSlideshow) return;
+    if (!isSlideshow || count <= 1) return;
     const upcoming = items[(index + 1) % count];
     const src = upcoming?.type === 'image' ? upcoming.url : upcoming?.poster;
     if (src) {
       const img = new Image();
       img.src = src;
     }
-  }, [index, items, count, isSlideshow]);
+  }, [index, itemsJson, count, isSlideshow, items]);
 
-  const overlay = Math.min(Math.max(config.overlay ?? 0.55, 0), 0.9);
+  const clampedOverlay = Math.min(Math.max(overlay ?? 0.55, 0), 0.9);
   const showDataSaverButton = !isAdmin && isVideo && deferAutoplay && typeof document !== 'undefined';
 
   return (
@@ -513,6 +611,22 @@ export function HomeBackground({ config }: { config: HomepageConfig }) {
       {useWebGL ? (
         // Solo immagini: si mantiene la transizione "liquida" WebGL già esistente
         <WebGLBackground images={items.map((i) => i.url)} currentIndex={index} />
+      ) : !isSlideshow && isVideo && current ? (
+        // Video singolo: nessun AnimatePresence/motion.div sul layer video, key stabile sull'URL
+        <div className="absolute inset-0">
+          <BgVideo
+            key={current.url}
+            url={current.url}
+            poster={current.poster ?? ''}
+            loop
+            deferAutoplay={deferAutoplay}
+            onEnded={next}
+            onUserActivated={handleUserActivated}
+            activeVideoRef={activeVideoRef}
+            lastPlayRef={lastPlayRef}
+            countersRef={countersRef}
+          />
+        </div>
       ) : (
         <AnimatePresence initial={false}>
           {current && (
@@ -533,13 +647,16 @@ export function HomeBackground({ config }: { config: HomepageConfig }) {
                 />
               ) : (
                 <BgVideo
-                  item={current}
-                  loop={!isSlideshow}
+                  key={current.url}
+                  url={current.url}
+                  poster={current.poster ?? ''}
+                  loop={false}
                   deferAutoplay={deferAutoplay}
                   onEnded={next}
-                  onUserActivated={() => setUserActivated(true)}
+                  onUserActivated={handleUserActivated}
                   activeVideoRef={activeVideoRef}
                   lastPlayRef={lastPlayRef}
+                  countersRef={countersRef}
                 />
               )}
             </motion.div>
@@ -549,7 +666,7 @@ export function HomeBackground({ config }: { config: HomepageConfig }) {
 
       {/* Stessi filtri colore di prima; lo scurimento ora si regola dalla dashboard */}
       <div className="absolute inset-0 bg-red-950/20 mix-blend-multiply pointer-events-none" />
-      <div className="absolute inset-0 bg-black pointer-events-none" style={{ opacity: overlay }} />
+      <div className="absolute inset-0 bg-black pointer-events-none" style={{ opacity: clampedOverlay }} />
 
       {showDataSaverButton &&
         createPortal(
@@ -571,10 +688,35 @@ export function HomeBackground({ config }: { config: HomepageConfig }) {
         <HomeBackgroundDebugOverlay
           activeVideoRef={activeVideoRef}
           lastPlayRef={lastPlayRef}
-          fallbackSrc={current?.url ?? ''}
-          branch={branch}
+          countersRef={countersRef}
+          fallbackSrcRef={fallbackSrcRef}
+          branchRef={branchRef}
         />
       )}
     </div>
   );
+});
+
+function areConfigBackgroundsEqual(
+  prev: { config: HomepageConfig },
+  next: { config: HomepageConfig },
+): boolean {
+  if (prev.config === next.config) return true;
+  return (
+    prev.config.mode === next.config.mode &&
+    prev.config.overlay === next.config.overlay &&
+    prev.config.imageDuration === next.config.imageDuration &&
+    serializeBgItems(activeItems(prev.config)) === serializeBgItems(activeItems(next.config))
+  );
 }
+
+export const HomeBackground = React.memo(function HomeBackground({ config }: { config: HomepageConfig }) {
+  const itemsJson = serializeBgItems(activeItems(config));
+  return (
+    <HomeBackgroundInner
+      itemsJson={itemsJson}
+      imageDuration={config.imageDuration}
+      overlay={config.overlay}
+    />
+  );
+}, areConfigBackgroundsEqual);
