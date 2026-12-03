@@ -53,7 +53,7 @@ export function SinglePodcastView() {
 
       {/* Sponsor Marquee Bar if entity has sponsor */}
       {sponsor && (
-        <div className="fixed top-[calc(var(--header-safe-pt)+42px)] md:top-[calc(env(safe-area-inset-top,0px)+3rem)] left-0 right-0 z-40 md:pl-[80px]">
+        <div className="absolute top-[calc(var(--header-safe-pt)+42px)] md:top-[calc(env(safe-area-inset-top,0px)+3rem)] left-0 right-0 z-40 md:pl-[80px]">
           <SponsorMarquee 
             sponsor={sponsor} 
             onOpenSpot={openSpot} 

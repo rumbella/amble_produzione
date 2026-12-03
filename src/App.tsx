@@ -860,7 +860,7 @@ function SingleMusikTalkEpisodeView() {
 
       {/* Sponsor Marquee Bar if entity has sponsor */}
       {sponsor && (
-        <div className="fixed top-[calc(var(--header-safe-pt)+42px)] md:top-[calc(env(safe-area-inset-top,0px)+3rem)] left-0 right-0 z-40 md:pl-[80px]">
+        <div className="absolute top-[calc(var(--header-safe-pt)+42px)] md:top-[calc(env(safe-area-inset-top,0px)+3rem)] left-0 right-0 z-40 md:pl-[80px]">
           <SponsorMarquee 
             sponsor={sponsor} 
             onOpenSpot={openSpot} 
@@ -1541,13 +1541,13 @@ function LegacyMusikTalkEpisodeRedirect() {
 
       {/* Floating Header */}
       <header 
-        className={`z-40 w-full transition-all duration-500 ease-out ${
+        className={`z-40 w-full transition-[transform,background-color] duration-300 ease-out ${
           isHome 
             ? 'absolute top-[var(--header-safe-pt)] md:top-8 left-0 right-0 bg-transparent pointer-events-auto' 
             : `fixed top-0 left-0 right-0 pt-[var(--header-safe-pt)] pb-1 md:pb-2 ${
                 isScrolled 
-                  ? 'bg-black/60 backdrop-blur-md border-b border-white/5 shadow-lg' 
-                  : 'bg-transparent border-b border-transparent shadow-none'
+                  ? 'bg-black/60 backdrop-blur-md shadow-lg' 
+                  : 'bg-transparent shadow-none'
               }`
         }`}
         style={{
@@ -1588,10 +1588,10 @@ function LegacyMusikTalkEpisodeRedirect() {
       <nav 
         className="mobile-bottom-nav-container md:hidden flex-shrink-0 z-50 w-full flex justify-center items-center pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] pt-1 px-4 pointer-events-auto transition-all duration-300"
       >
-        <div className={`w-full max-w-[440px] h-[60px] sm:h-[64px] flex items-center justify-around px-2 transition-all duration-300 ${
+        <div className={`w-full max-w-[440px] h-[60px] sm:h-[64px] flex items-center justify-around px-2 border rounded-2xl transition-[background-color,border-color,box-shadow] duration-300 ${
           !isHome 
-            ? "bg-[#0c0c0e]/85 backdrop-blur-xl border border-white/10 rounded-2xl shadow-[0_8px_32px_rgba(0,0,0,0.5)]" 
-            : "bg-transparent border-transparent"
+            ? "bg-[#0c0c0e]/85 backdrop-blur-xl border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.5)]" 
+            : "bg-transparent border-transparent shadow-none"
         }`}>
           <button 
             onClick={() => navigate('/')}
