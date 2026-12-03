@@ -953,7 +953,7 @@ function SingleMusikTalkEpisodeView() {
   );
 }
 
-function HomeView({ homeConfig, liveTrack }: { homeConfig: HomepageConfig; liveTrack: LiveTrack }) {
+function HomeView({ homeConfig, liveTrack, isActive = true }: { homeConfig: HomepageConfig; liveTrack: LiveTrack; isActive?: boolean }) {
   const { isPlaying, isLoading, userLikes, togglePlay, toggleLike, currentTrackUrl, streamUrl } = usePlayer();
   const playerCardRef = usePlayerHeightObserver<HTMLDivElement>();
   const { share, toast } = useShare();
@@ -990,7 +990,7 @@ function HomeView({ homeConfig, liveTrack }: { homeConfig: HomepageConfig; liveT
       <div className="relative z-10 w-full max-w-[500px] h-full flex flex-col justify-end pt-[calc(var(--header-safe-pt)+40px)] md:pt-20 pb-2 md:pb-6 px-6 overflow-hidden mx-auto pointer-events-auto">
         <div className="flex-1 min-h-[10px]" />
         <div ref={playerCardRef} className="shrink-0 flex flex-col items-center w-full">
-          <PlayerTicker className="mb-[7px]" />
+          <PlayerTicker config={homeConfig.ticker} active={isActive} className="mb-[7px]" />
           <div 
             ref={playerSwipeRef}
             className="glass-panel animated-gradient-border w-full px-4 py-3 sm:py-4 flex flex-col items-center text-center shrink-0 bg-[#0c0c0e]/45 backdrop-blur-md shadow-2xl"
@@ -1502,8 +1502,8 @@ function LegacyMusikTalkEpisodeRedirect() {
             className="absolute inset-0 w-full h-full flex flex-col items-center shadow-[0_0_50px_rgba(0,0,0,0.5)] overflow-hidden"
           >
             <Routes location={location}>
-              <Route path="/" element={<HomeView homeConfig={homeConfig} liveTrack={liveTrack} />} />
-              <Route path="/live" element={<HomeView homeConfig={homeConfig} liveTrack={liveTrack} />} />
+              <Route path="/" element={<HomeView homeConfig={homeConfig} liveTrack={liveTrack} isActive={isHome} />} />
+              <Route path="/live" element={<HomeView homeConfig={homeConfig} liveTrack={liveTrack} isActive={isHome} />} />
 
               <Route path="/set" element={<DjSetView />} />
               <Route path="/set/:setSlug" element={<SingleDjSetView />} />

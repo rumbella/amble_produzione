@@ -98,6 +98,95 @@ function cleanConfig(input: unknown, cdnBase: string) {
     };
   }
 
+  // Striscia scorrevole homepage
+  let ticker: Record<string, unknown> | undefined;
+  if (raw.ticker !== undefined) {
+    if (!raw.ticker || typeof raw.ticker !== 'object') {
+      throw new Error('Striscia: formato non valido');
+    }
+    const tk = raw.ticker as Record<string, unknown>;
+    const enabled = tk.enabled !== false;
+    const tkMode = tk.mode;
+    if (tkMode !== 'sponsor' && tkMode !== 'amble' && tkMode !== 'messages') {
+      throw new Error('Striscia: modalità non valida');
+    }
+    const tkStyle = tk.style;
+    if (tkStyle !== 'solid' && tkStyle !== 'outline') {
+      throw new Error('Striscia: stile non valido');
+    }
+    const speed = Number(tk.speed ?? 60);
+    if (!Number.isFinite(speed) || speed < 30 || speed > 120) {
+      throw new Error('Striscia: la velocità deve essere tra 30 e 120 px/s');
+    }
+
+    const sponsorLink =
+      typeof tk.sponsorLink === 'string' && tk.sponsorLink.trim() ? tk.sponsorLink.trim() : undefined;
+    if (sponsorLink && !/^https:\/\/[^\s]+$/.test(sponsorLink)) {
+      throw new Error('Striscia: il link sponsor deve iniziare con https://');
+    }
+
+    const rawSponsorItems = Array.isArray(tk.sponsorItems) ? tk.sponsorItems : [];
+    if (rawSponsorItems.length > 30) {
+      throw new Error('Striscia: massimo 30 frasi sponsor');
+    }
+    const sponsorItems: string[] = [];
+    for (let i = 0; i < rawSponsorItems.length; i += 1) {
+      const entry = rawSponsorItems[i];
+      if (typeof entry !== 'string') {
+        throw new Error(`Striscia: frase sponsor #${i + 1} non valida`);
+      }
+      const trimmed = entry.trim();
+      if (!trimmed) continue;
+      if (trimmed.length > 200) {
+        throw new Error(`Striscia: frase sponsor #${i + 1} supera i 200 caratteri`);
+      }
+      sponsorItems.push(trimmed);
+    }
+
+    const rawAmbleItems = Array.isArray(tk.ambleItems) ? tk.ambleItems : [];
+    if (rawAmbleItems.length > 30) {
+      throw new Error('Striscia: massimo 30 testi Amblè');
+    }
+    const ambleItems: Array<{ text: string; author?: string }> = [];
+    for (let i = 0; i < rawAmbleItems.length; i += 1) {
+      const entry = rawAmbleItems[i];
+      if (!entry || typeof entry !== 'object') {
+        throw new Error(`Striscia: testo Amblè #${i + 1} non valido`);
+      }
+      const obj = entry as Record<string, unknown>;
+      if (typeof obj.text !== 'string') {
+        throw new Error(`Striscia: testo Amblè #${i + 1} non valido`);
+      }
+      const text = obj.text.trim();
+      if (!text) continue;
+      if (text.length > 200) {
+        throw new Error(`Striscia: testo Amblè #${i + 1} supera i 200 caratteri`);
+      }
+      let author: string | undefined;
+      if (obj.author !== undefined && obj.author !== null && obj.author !== '') {
+        if (typeof obj.author !== 'string') {
+          throw new Error(`Striscia: autore testo Amblè #${i + 1} non valido`);
+        }
+        const trimmedAuthor = obj.author.trim();
+        if (trimmedAuthor.length > 200) {
+          throw new Error(`Striscia: autore testo Amblè #${i + 1} supera i 200 caratteri`);
+        }
+        if (trimmedAuthor) author = trimmedAuthor;
+      }
+      ambleItems.push(author ? { text, author } : { text });
+    }
+
+    ticker = {
+      enabled,
+      mode: tkMode,
+      style: tkStyle,
+      speed: Math.round(speed),
+      sponsorItems,
+      ...(sponsorLink ? { sponsorLink: sponsorLink.slice(0, 300) } : {}),
+      ambleItems,
+    };
+  }
+
   const imageDuration = Number(raw.imageDuration ?? 10);
   const overlay = Number(raw.overlay ?? 0.55);
 
@@ -111,6 +200,7 @@ function cleanConfig(input: unknown, cdnBase: string) {
     imageDuration: Number.isFinite(imageDuration) ? Math.min(Math.max(imageDuration, 3), 120) : 10,
     overlay: Number.isFinite(overlay) ? Math.min(Math.max(overlay, 0), 0.9) : 0.55,
     ...(sponsor ? { sponsor } : {}),
+    ...(ticker ? { ticker } : {}),
   };
 }
 

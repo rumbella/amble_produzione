@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { DEFAULT_SPONSOR, HOMEPAGE_CONFIG_URL, HomepageConfig, isHomepageConfig } from '../types/homepage';
+import { DEFAULT_SPONSOR, DEFAULT_TICKER, HOMEPAGE_CONFIG_URL, HomepageConfig, isHomepageConfig } from '../types/homepage';
 
 const LOCAL_KEY = 'ra_homepage_config';
 
@@ -23,6 +23,7 @@ export const FALLBACK_CONFIG: HomepageConfig = {
   imageDuration: 10,
   overlay: 0.55,
   sponsor: DEFAULT_SPONSOR,
+  ticker: DEFAULT_TICKER,
 };
 
 function readLocal(): HomepageConfig | null {

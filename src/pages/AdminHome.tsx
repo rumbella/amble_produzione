@@ -5,6 +5,7 @@ import { db } from '../lib/firebase';
 import { getLikedItemDetails } from '../lib/itemDetails';
 import { HomeBackground } from '../components/HomeBackground';
 import { PlayerSponsor } from '../components/PlayerSponsor';
+import { PlayerTicker } from '../components/PlayerTicker';
 import { FALLBACK_CONFIG, fetchHomepageConfig } from '../hooks/useHomepageConfig';
 import {
   CDN_BASE,
@@ -15,6 +16,11 @@ import {
   HomeMediaItem,
   HomeMediaType,
   HomepageConfig,
+  HomeTicker,
+  resolveTicker,
+  TickerAmbleItem,
+  TickerMode,
+  TickerStyle,
 } from '../types/homepage';
 
 const PW_KEY = 'ra_admin_pw';
@@ -250,6 +256,222 @@ function SponsorFields({ sponsor, onChange }: { sponsor: HomeSponsor; onChange: 
               className="w-full mt-1"
             />
           </label>
+        </>
+      )}
+    </div>
+  );
+}
+
+/* ---------- Striscia homepage (PlayerTicker) ---------- */
+
+const TICKER_MODES: { id: TickerMode; label: string }[] = [
+  { id: 'sponsor', label: 'Sponsor' },
+  { id: 'amble', label: 'Testi Amblè' },
+  { id: 'messages', label: 'Messaggi ascoltatori' },
+];
+
+const TICKER_STYLES: { id: TickerStyle; label: string }[] = [
+  { id: 'solid', label: 'Pieno' },
+  { id: 'outline', label: 'Contorno' },
+];
+
+function serializeSponsorLines(items: string[]): string {
+  return items.join('\n');
+}
+
+function parseSponsorLines(raw: string): string[] {
+  return raw
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+function serializeAmbleLines(items: TickerAmbleItem[]): string {
+  return items.map((it) => (it.author ? `${it.text} | ${it.author}` : it.text)).join('\n');
+}
+
+function parseAmbleLines(raw: string): TickerAmbleItem[] {
+  return raw
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const sep = line.indexOf('|');
+      if (sep === -1) return { text: line };
+      const text = line.slice(0, sep).trim();
+      const author = line.slice(sep + 1).trim();
+      return author ? { text, author } : { text };
+    })
+    .filter((it) => it.text.length > 0);
+}
+
+function TickerFields({ ticker, onChange }: { ticker: HomeTicker; onChange: (t: HomeTicker) => void }) {
+  const [sponsorText, setSponsorText] = useState(() => serializeSponsorLines(ticker.sponsorItems));
+  const [ambleText, setAmbleText] = useState(() => serializeAmbleLines(ticker.ambleItems));
+
+  // Riallinea i textarea se la configurazione viene ricaricata/salvata esternamente
+  const sponsorSig = useMemo(() => serializeSponsorLines(ticker.sponsorItems), [ticker.sponsorItems]);
+  const ambleSig = useMemo(() => serializeAmbleLines(ticker.ambleItems), [ticker.ambleItems]);
+
+  useEffect(() => {
+    setSponsorText((prev) => (serializeSponsorLines(parseSponsorLines(prev)) === sponsorSig ? prev : sponsorSig));
+  }, [sponsorSig]);
+
+  useEffect(() => {
+    setAmbleText((prev) => (serializeAmbleLines(parseAmbleLines(prev)) === ambleSig ? prev : ambleSig));
+  }, [ambleSig]);
+
+  const set = (patch: Partial<HomeTicker>) => onChange({ ...ticker, ...patch });
+
+  const wrongLink = Boolean(ticker.sponsorLink && !/^https:\/\/[^\s]+$/.test(ticker.sponsorLink));
+  const sponsorTooMany = ticker.sponsorItems.length > 30;
+  const sponsorTooLongIdx = ticker.sponsorItems.findIndex((s) => s.length > 200);
+  const ambleTooMany = ticker.ambleItems.length > 30;
+  const ambleTooLongIdx = ticker.ambleItems.findIndex(
+    (it) => it.text.length > 200 || (it.author ? it.author.length > 200 : false),
+  );
+
+  return (
+    <div className="space-y-4 rounded-lg border border-white/10 p-4">
+      <div className="flex items-center justify-between">
+        <h2 className="text-xs uppercase tracking-widest text-white/50">Striscia homepage</h2>
+        <label className="flex items-center gap-2 text-sm cursor-pointer">
+          <input
+            type="checkbox"
+            checked={ticker.enabled}
+            onChange={(e) => set({ enabled: e.target.checked })}
+          />
+          {ticker.enabled ? 'Attiva' : 'Disattiva'}
+        </label>
+      </div>
+
+      {ticker.enabled && (
+        <>
+          {/* Modalità */}
+          <div>
+            <p className="text-xs text-white/50 mb-1.5">Modalità</p>
+            <div className="grid grid-cols-3 gap-2">
+              {TICKER_MODES.map(({ id, label }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => set({ mode: id })}
+                  className={`rounded-lg border px-2 py-2 text-xs font-medium transition ${
+                    ticker.mode === id
+                      ? 'border-white bg-white/10 text-white'
+                      : 'border-white/15 text-white/60 hover:border-white/40'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Stile e velocità */}
+          <div className="grid sm:grid-cols-2 gap-4 items-end">
+            <div>
+              <p className="text-xs text-white/50 mb-1.5">Stile testo</p>
+              <div className="grid grid-cols-2 gap-2">
+                {TICKER_STYLES.map(({ id, label }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => set({ style: id })}
+                    className={`rounded-lg border px-3 py-2 text-xs font-medium transition ${
+                      ticker.style === id
+                        ? 'border-white bg-white/10 text-white'
+                        : 'border-white/15 text-white/60 hover:border-white/40'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <label className="block text-xs text-white/60">
+              Velocità · {ticker.speed} px/s
+              <input
+                type="range"
+                min={30}
+                max={120}
+                step={5}
+                value={ticker.speed}
+                onChange={(e) => set({ speed: Number(e.target.value) })}
+                className="w-full mt-2"
+              />
+            </label>
+          </div>
+
+          {/* Campi Sponsor */}
+          <div className={`space-y-2 ${ticker.mode !== 'sponsor' ? 'opacity-65' : ''}`}>
+            <div className="flex items-center justify-between">
+              <label className="text-xs text-white/60">
+                Frasi sponsor (una per riga, max 30 · max 200 caratteri)
+              </label>
+              <span className="text-[11px] text-white/40">{ticker.sponsorItems.length}/30</span>
+            </div>
+            <textarea
+              rows={4}
+              value={sponsorText}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setSponsorText(raw);
+                set({ sponsorItems: parseSponsorLines(raw) });
+              }}
+              placeholder="Inserisci una frase per riga…"
+              className={inputCls}
+            />
+            {sponsorTooMany && <p className="text-amber-400 text-xs">Massimo 30 frasi sponsor consentite.</p>}
+            {sponsorTooLongIdx !== -1 && (
+              <p className="text-amber-400 text-xs">
+                La frase sponsor #{sponsorTooLongIdx + 1} supera i 200 caratteri.
+              </p>
+            )}
+
+            <input
+              className={inputCls}
+              value={ticker.sponsorLink ?? ''}
+              placeholder="https://sito-dello-sponsor.com"
+              onChange={(e) => set({ sponsorLink: e.target.value.trim() || undefined })}
+            />
+            {wrongLink && <p className="text-amber-400 text-xs">Il link sponsor deve iniziare con https://</p>}
+          </div>
+
+          {/* Campi Testi Amblè */}
+          <div className={`space-y-2 ${ticker.mode !== 'amble' ? 'opacity-65' : ''}`}>
+            <div className="flex items-center justify-between">
+              <label className="text-xs text-white/60">
+                Testi Amblè (formato: <span className="text-white/80">testo | autore</span>, autore facoltativo)
+              </label>
+              <span className="text-[11px] text-white/40">{ticker.ambleItems.length}/30</span>
+            </div>
+            <textarea
+              rows={4}
+              value={ambleText}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setAmbleText(raw);
+                set({ ambleItems: parseAmbleLines(raw) });
+              }}
+              placeholder={'La musica è il silenzio tra le note | Claude Debussy\nRadio Amblè, in diretta da Firenze'}
+              className={inputCls}
+            />
+            {ambleTooMany && <p className="text-amber-400 text-xs">Massimo 30 testi Amblè consentiti.</p>}
+            {ambleTooLongIdx !== -1 && (
+              <p className="text-amber-400 text-xs">
+                Il testo Amblè #{ambleTooLongIdx + 1} supera i 200 caratteri.
+              </p>
+            )}
+          </div>
+
+          {ticker.mode === 'messages' && (
+            <p className="text-xs text-white/50 rounded-md bg-white/5 border border-white/10 px-3 py-2">
+              Modalità messaggi ascoltatori: per ora la striscia mostra “Messaggi in diretta in arrivo” in attesa
+              della funzione messaggi live.
+            </p>
+          )}
         </>
       )}
     </div>
@@ -718,6 +940,11 @@ function Editor({ password, onLogout }: { password: string; onLogout: () => void
             onChange={(sponsor) => update({ sponsor })}
           />
 
+          <TickerFields
+            ticker={resolveTicker(draft.ticker)}
+            onChange={(ticker) => update({ ticker })}
+          />
+
           {draft.updatedAt && (
             <p className="text-xs text-white/30">Ultimo salvataggio: {new Date(draft.updatedAt).toLocaleString('it-IT')}</p>
           )}
@@ -736,11 +963,13 @@ function Editor({ password, onLogout }: { password: string; onLogout: () => void
                 Inserisci un link per vedere l'anteprima
               </div>
             )}
-            {/* Player semplificato, per vedere il logo sponsor sopra lo sfondo */}
-            <div className="absolute inset-x-3 bottom-8 rounded-xl bg-[#0c0c0e]/45 backdrop-blur-md border border-white/15 px-3 py-3 flex flex-col items-center text-center">
-              <PlayerSponsor sponsor={draft.sponsor ?? DEFAULT_SPONSOR} />
-              <p className="font-sans text-[8px] tracking-[0.15em] text-white/70 uppercase mt-1">radio amblè live</p>
-              <div className="mt-2 w-9 h-9 rounded-full bg-white" />
+            {/* Striscia edge-to-edge + player semplificato sopra lo sfondo */}
+            <div className="absolute inset-x-0 bottom-7 flex flex-col items-center">
+              <PlayerTicker config={resolveTicker(draft.ticker)} contained className="mb-1.5" />
+              <div className="w-[calc(100%-24px)] rounded-xl bg-[#0c0c0e]/45 backdrop-blur-md border border-white/15 px-3 py-3 flex flex-col items-center text-center">
+                <PlayerSponsor sponsor={draft.sponsor ?? DEFAULT_SPONSOR} />
+                <div className="mt-2 w-9 h-9 rounded-full bg-white" />
+              </div>
             </div>
           </div>
         </aside>

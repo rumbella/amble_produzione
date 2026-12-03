@@ -17,6 +17,25 @@ export interface HomeMediaItem {
   duration?: number;
 }
 
+export type TickerMode = 'sponsor' | 'amble' | 'messages';
+export type TickerStyle = 'solid' | 'outline';
+
+export interface TickerAmbleItem {
+  text: string;
+  author?: string;
+}
+
+export interface HomeTicker {
+  enabled: boolean;
+  mode: TickerMode;
+  style: TickerStyle;
+  /** Velocità costante in pixel al secondo (30–120) */
+  speed: number;
+  sponsorItems: string[];
+  sponsorLink?: string;
+  ambleItems: TickerAmbleItem[];
+}
+
 export interface HomepageConfig {
   version: 1;
   updatedAt: string;
@@ -32,6 +51,8 @@ export interface HomepageConfig {
   overlay: number;
   /** Sponsor mostrato nel player della homepage (se assente: Disclaimer, come oggi) */
   sponsor?: HomeSponsor;
+  /** Striscia scorrevole sopra il player della homepage */
+  ticker?: HomeTicker;
 }
 
 export interface HomeSponsor {
@@ -59,6 +80,60 @@ export const DEFAULT_SPONSOR: HomeSponsor = {
   // il PNG Disclaimer ha molto margine trasparente: leggermente più grande
   scale: 1.3,
 };
+
+export const DEFAULT_TICKER: HomeTicker = {
+  enabled: true,
+  mode: 'sponsor',
+  style: 'solid',
+  speed: 60,
+  sponsorItems: [
+    'Creatività urbana, stile senza compromessi. Esprimi la tua identità con DISCLAIMER',
+    'VISITA IL SITO: WWW.DISCLAIMEROFFICIAL.COM',
+    '"Non chiedere il permesso di essere te stesso."',
+    'Chi si veste DISCLAIMER non ha niente da spiegare.',
+  ],
+  sponsorLink: 'https://disclaimerofficial.com/',
+  ambleItems: [],
+};
+
+export function resolveTicker(ticker?: Partial<HomeTicker> | null): HomeTicker {
+  if (!ticker || typeof ticker !== 'object') return DEFAULT_TICKER;
+  const mode: TickerMode =
+    ticker.mode === 'sponsor' || ticker.mode === 'amble' || ticker.mode === 'messages'
+      ? ticker.mode
+      : DEFAULT_TICKER.mode;
+  const style: TickerStyle =
+    ticker.style === 'solid' || ticker.style === 'outline' ? ticker.style : DEFAULT_TICKER.style;
+  const rawSpeed = Number(ticker.speed);
+  const speed = Number.isFinite(rawSpeed) ? Math.min(Math.max(rawSpeed, 30), 120) : DEFAULT_TICKER.speed;
+  const sponsorItems = Array.isArray(ticker.sponsorItems)
+    ? ticker.sponsorItems.filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+    : DEFAULT_TICKER.sponsorItems;
+  const sponsorLink =
+    typeof ticker.sponsorLink === 'string'
+      ? ticker.sponsorLink.trim() || undefined
+      : ticker.sponsorLink === undefined
+        ? DEFAULT_TICKER.sponsorLink
+        : undefined;
+  const ambleItems = Array.isArray(ticker.ambleItems)
+    ? ticker.ambleItems
+        .filter((it): it is TickerAmbleItem => !!it && typeof it === 'object' && typeof it.text === 'string' && it.text.trim().length > 0)
+        .map((it) => ({
+          text: it.text.trim(),
+          ...(typeof it.author === 'string' && it.author.trim() ? { author: it.author.trim() } : {}),
+        }))
+    : DEFAULT_TICKER.ambleItems;
+
+  return {
+    enabled: ticker.enabled !== false,
+    mode,
+    style,
+    speed,
+    sponsorItems,
+    ...(sponsorLink ? { sponsorLink } : {}),
+    ambleItems,
+  };
+}
 
 export const CDN_BASE = 'https://radioamble-cdn.b-cdn.net';
 export const HOMEPAGE_CONFIG_URL = `${CDN_BASE}/config/homepage.json`;
@@ -89,5 +164,6 @@ export function isHomepageConfig(value: unknown): value is HomepageConfig {
   if (v.video !== undefined && !isItem(v.video)) return false;
   if (!Array.isArray(v.slides) || !v.slides.every(isItem)) return false;
   if (v.sponsor !== undefined && (typeof v.sponsor !== 'object' || typeof v.sponsor.logoUrl !== 'string')) return false;
+  if (v.ticker !== undefined && (typeof v.ticker !== 'object' || v.ticker === null)) return false;
   return activeItems(v).length > 0;
 }
