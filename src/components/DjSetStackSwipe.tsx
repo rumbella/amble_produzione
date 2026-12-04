@@ -7,6 +7,7 @@ import { PlayButtonIcon } from './PlayButtonIcon';
 import type { NowPlaying } from './MiniPlayer';
 import { useShare } from './ShareButton';
 import { setTrackPath } from '../lib/shareLinks';
+import { formatSubtitle } from '../lib/formatSubtitle';
 import { LikeButton } from './LikeButton';
 
 export interface DjSetStackSwipeProps {
@@ -149,7 +150,7 @@ export function DjSetStackSwipe({
                           } else {
                             onPlayToggle(song.audioUrl, {
                               title: song.title,
-                              subtitle: playlist.title,
+                              subtitle: formatSubtitle([song.author || song.artist, playlist.title, playlist.author], song.title) || undefined,
                               image: song.imageUrl || trackCover || playlist.imageUrl,
                               href: setTrackPath(playlist.slug, song.slug),
                             });
@@ -190,9 +191,14 @@ export function DjSetStackSwipe({
                     {song.title}
                   </h3>
 
-                  <p className="text-xs text-white/50 mt-0.5 line-clamp-1 font-sans">
-                    {playlist.author}
-                  </p>
+                  {(() => {
+                    const cardSub = formatSubtitle([song.author || song.artist, playlist.author], song.title);
+                    return cardSub ? (
+                      <p className="text-xs text-white/50 mt-0.5 line-clamp-1 font-sans">
+                        {cardSub}
+                      </p>
+                    ) : null;
+                  })()}
                 </div>
 
                 {/* Actions Bottom Bar */}
@@ -262,7 +268,7 @@ export function DjSetStackSwipe({
           <button
             onClick={() => onPlayToggle(topSong?.audioUrl, topSong ? {
               title: topSong.title,
-              subtitle: playlist.title,
+              subtitle: formatSubtitle([topSong.author || topSong.artist, playlist.title, playlist.author], topSong.title) || undefined,
               image: topSong.imageUrl || trackCovers[currentIndex % trackCovers.length] || playlist.imageUrl,
               href: setTrackPath(playlist.slug, topSong.slug),
             } : undefined)}

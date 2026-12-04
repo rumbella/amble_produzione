@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { NowPlaying } from '../components/MiniPlayer';
+import { formatSubtitle } from '../lib/formatSubtitle';
 
 interface MediaSessionOptions {
   meta: NowPlaying | null;
@@ -37,9 +38,10 @@ export function useMediaSession({ meta, playing, isLive, onPlay, onPause, onStop
     }
     const art = meta.image || FALLBACK_ARTWORK;
     try {
+      const cleanArtist = formatSubtitle([meta.subtitle], meta.title);
       navigator.mediaSession.metadata = new MediaMetadata({
         title: meta.title,
-        artist: meta.subtitle || 'Radio Amblè',
+        artist: cleanArtist || 'Radio Amblè',
         album: isLive ? 'Radio Amblè · In diretta' : 'Radio Amblè',
         artwork: [
           { src: art, sizes: '512x512', type: guessType(art) },

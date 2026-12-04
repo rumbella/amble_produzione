@@ -4,6 +4,7 @@ import { usePlayer } from '../contexts/PlayerContext';
 import type { NowPlaying } from './MiniPlayer';
 import { ShareButton } from './ShareButton';
 import { getStatIdFromPath } from '../lib/itemDetails';
+import { formatSubtitle } from '../lib/formatSubtitle';
 
 export interface TracklistFeaturedSlotProps {
   slot: FeaturedSlot;
@@ -80,10 +81,12 @@ export function TracklistFeaturedSlot({
           const trackImage = track.imageUrl;
           const isCurrent = currentTrackUrl === trackAudio;
           const isCurrentPlaying = isCurrent && isPlaying;
+          const trackSubtitle = formatSubtitle([(track as any).artist, (track as any).author], track.title);
+          const metaSubtitle = formatSubtitle([(track as any).artist, (track as any).author, slot.title], track.title) || undefined;
           return (
             <div
               key={i}
-              onClick={() => togglePlay?.(trackAudio, { title: track.title, subtitle: (track as any).artist || (track as any).author || slot.title, image: trackImage, href: (track as any).href })}
+              onClick={() => togglePlay?.(trackAudio, { title: track.title, subtitle: metaSubtitle, image: trackImage, href: (track as any).href })}
               className={`flex items-center justify-between p-3 rounded-2xl border transition-all duration-300 group cursor-pointer ${
                 isCurrent 
                   ? 'border-white/20 bg-white/[0.06] shadow-[0_4px_20px_rgba(255,46,85,0.15)]' 
@@ -121,9 +124,11 @@ export function TracklistFeaturedSlot({
                       {track.title}
                     </h4>
                   </div>
-                  <p className="text-[11px] text-white/50 truncate mt-1 font-sans">
-                    {track.artist}
-                  </p>
+                  {trackSubtitle && (
+                    <p className="text-[11px] text-white/50 truncate mt-1 font-sans">
+                      {trackSubtitle}
+                    </p>
+                  )}
                 </div>
               </div>
               {(track as any).href && (

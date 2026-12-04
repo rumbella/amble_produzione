@@ -18,6 +18,7 @@ import { setPath, setTrackPath } from '../lib/shareLinks';
 import { VinylPlayButton } from '../components/VinylPlayButton';
 import { USE_VINYL_PLAY } from '../config/ui';
 import { LikeButton } from '../components/LikeButton';
+import { formatSubtitle } from '../lib/formatSubtitle';
 
 export function SingleDjSetTrackView() {
   const { isPlaying, isLoading, togglePlay, playTrack, userLikes, toggleLike, currentTrackUrl } = usePlayer();
@@ -44,7 +45,7 @@ export function SingleDjSetTrackView() {
 
   const songMeta = song && playlist ? {
     title: song.title,
-    subtitle: song.author || song.artist || playlist.title,
+    subtitle: formatSubtitle([song.author || song.artist, playlist.title, playlist.author], song.title) || undefined,
     image: song.imageUrl || playlist.imageUrl,
     href: currentHref,
   } : undefined;
@@ -62,7 +63,7 @@ export function SingleDjSetTrackView() {
       const prevHref = setTrackPath(playlist.slug, prevSong.slug);
       playTrack(prevSong.audioUrl, {
         title: prevSong.title,
-        subtitle: prevSong.author || prevSong.artist || playlist.title,
+        subtitle: formatSubtitle([prevSong.author || prevSong.artist, playlist.title, playlist.author], prevSong.title) || undefined,
         image: prevSong.imageUrl || playlist.imageUrl,
         href: prevHref,
       });
@@ -76,7 +77,7 @@ export function SingleDjSetTrackView() {
       const nextHref = setTrackPath(playlist.slug, nextSong.slug);
       playTrack(nextSong.audioUrl, {
         title: nextSong.title,
-        subtitle: nextSong.author || nextSong.artist || playlist.title,
+        subtitle: formatSubtitle([nextSong.author || nextSong.artist, playlist.title, playlist.author], nextSong.title) || undefined,
         image: nextSong.imageUrl || playlist.imageUrl,
         href: nextHref,
       });
@@ -159,7 +160,7 @@ export function SingleDjSetTrackView() {
           <PlayerTicker />
           <div 
             ref={playerSwipeRef}
-            className="glass-panel animated-gradient-border w-full px-6 py-5 flex flex-col shrink-0 bg-[#0c0c0e]/45 backdrop-blur-md shadow-2xl rounded-3xl"
+            className="glass-panel animated-gradient-border w-full px-4 sm:px-6 py-5 flex flex-col items-center shrink-0 bg-[#0c0c0e]/45 backdrop-blur-md shadow-2xl rounded-3xl"
           >
           <div className="flex items-center gap-4 w-full mb-4">
             {playlist.id === 1 ? (
@@ -176,61 +177,66 @@ export function SingleDjSetTrackView() {
               <h2 className="font-space text-[18px] sm:text-[22px] text-white tracking-widest leading-tight truncate">
                 {song.title}
               </h2>
-              <p className="font-sans text-[9px] sm:text-[10px] tracking-[0.15em] text-white/50 uppercase mt-1.5 truncate">
-                {playlist.title} • {playlist.author}
-              </p>
+              {(() => {
+                const sub = formatSubtitle([playlist.title, playlist.author], song.title);
+                return sub ? (
+                  <p className="font-sans text-[9px] sm:text-[10px] tracking-[0.15em] text-white/50 uppercase mt-1.5 truncate">
+                    {sub}
+                  </p>
+                ) : null;
+              })()}
             </div>
           </div>
 
-          <div className="flex items-center justify-between w-full max-w-[320px]">
+          <div className="grid grid-cols-[1fr_1fr_auto_1fr_1fr] place-items-center w-full max-w-[340px] mx-auto">
             <LikeButton
               itemId={itemId}
               isLiked={isLiked}
               onToggle={toggleLike}
               size={22}
               strokeWidth={isLiked ? 2.5 : 1}
-              className={`p-2 transition-transform hover:scale-110 flex items-center justify-center ${isLiked ? 'text-white' : 'text-white/80'}`}
+              className={`w-11 h-11 transition-transform hover:scale-110 flex items-center justify-center ${isLiked ? 'text-white' : 'text-white/80'}`}
               iconClassName={isLiked ? 'fill-white' : ''}
               ariaLabel="Like"
             />
 
-            <div className="flex items-center justify-center gap-2 sm:gap-4 w-full">
+            <button 
+              onClick={goToPrev}
+              className={`w-11 h-11 flex items-center justify-center transition-transform ${sIndex === 0 ? 'text-white/30 cursor-not-allowed' : 'text-white hover:scale-110'}`}
+              disabled={sIndex === 0}
+              aria-label="Brano precedente"
+            >
+              <SkipBack size={24} strokeWidth={2} />
+            </button>
+
+            {USE_VINYL_PLAY ? (
+              <VinylPlayButton
+                artwork={song.imageUrl || playlist.imageUrl}
+                playing={trackIsPlaying}
+                loading={trackIsLoading}
+                onClick={() => togglePlay(songAudio, songMeta)}
+                size={84}
+              />
+            ) : (
               <button 
-                onClick={goToPrev}
-                className={`p-2 transition-transform hover:scale-110 flex items-center justify-center ${sIndex === 0 ? 'text-white/30 cursor-not-allowed' : 'text-white'}`}
-                disabled={sIndex === 0}
+                onClick={() => togglePlay(songAudio, songMeta)}
+                className={`w-16 h-16 rounded-full bg-white text-black flex items-center justify-center hover:scale-105 transition-transform ${trackIsPlaying && !trackIsLoading ? 'play-pulse' : ''}`}
+                aria-label={trackIsLoading ? "Connessione in corso" : trackIsPlaying ? "Pause" : "Play"}
               >
-                <SkipBack size={24} strokeWidth={2} />
+                <PlayButtonIcon playing={trackIsPlaying} loading={trackIsLoading} size={28} />
               </button>
+            )}
 
-              {USE_VINYL_PLAY ? (
-                <VinylPlayButton
-                  artwork={song.imageUrl || playlist.imageUrl}
-                  playing={trackIsPlaying}
-                  loading={trackIsLoading}
-                  onClick={() => togglePlay(songAudio, songMeta)}
-                  size={84}
-                />
-              ) : (
-                <button 
-                  onClick={() => togglePlay(songAudio, songMeta)}
-                  className={`w-16 h-16 rounded-full bg-white text-black flex items-center justify-center hover:scale-105 transition-transform mx-2 ${trackIsPlaying && !trackIsLoading ? 'play-pulse' : ''}`}
-                  aria-label={trackIsLoading ? "Connessione in corso" : trackIsPlaying ? "Pause" : "Play"}
-                >
-                  <PlayButtonIcon playing={trackIsPlaying} loading={trackIsLoading} size={28} />
-                </button>
-              )}
+            <button 
+              onClick={goToNext}
+              className={`w-11 h-11 flex items-center justify-center transition-transform ${sIndex === songsList.length - 1 ? 'text-white/30 cursor-not-allowed' : 'text-white hover:scale-110'}`}
+              disabled={sIndex === songsList.length - 1}
+              aria-label="Brano successivo"
+            >
+              <SkipForward size={24} strokeWidth={2} />
+            </button>
 
-              <button 
-                onClick={goToNext}
-                className={`p-2 transition-transform hover:scale-110 flex items-center justify-center ${sIndex === songsList.length - 1 ? 'text-white/30 cursor-not-allowed' : 'text-white'}`}
-                disabled={sIndex === songsList.length - 1}
-              >
-                <SkipForward size={24} strokeWidth={2} />
-              </button>
-            </div>
-
-            <ShareButton target={shareTarget} statId={itemId} />
+            <ShareButton target={shareTarget} statId={itemId} className="w-11 h-11" />
           </div>
         </div>
         </div>

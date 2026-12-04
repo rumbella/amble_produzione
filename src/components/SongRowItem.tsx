@@ -12,6 +12,7 @@ import {
   podcastEpisodePath,
   absoluteUrl,
 } from '../lib/shareLinks';
+import { formatSubtitle } from '../lib/formatSubtitle';
 
 export interface SongRowItemProps {
   key?: any;
@@ -86,6 +87,9 @@ export function SongRowItem({
     statId: likeId,
   };
   
+  const rowSubtitle = formatSubtitle([song.author || song.artist, author], song.title);
+  const metaSubtitle = formatSubtitle([song.author || song.artist, parentTitle, author], song.title) || undefined;
+
   const handleRowClick = () => {
     navigate(trackPath);
   };
@@ -94,7 +98,7 @@ export function SongRowItem({
     e.stopPropagation();
     onPlayToggle(song.audioUrl, {
       title: song.title,
-      subtitle: song.author || author,
+      subtitle: metaSubtitle,
       image: thumbUrl,
       href: trackPath,
     });
@@ -169,9 +173,11 @@ export function SongRowItem({
               </span>
             )}
           </div>
-          <p className="text-xs text-white/50 truncate font-sans mt-0.5">
-            {song.author || author}
-          </p>
+          {rowSubtitle && (
+            <p className="text-xs text-white/50 truncate font-sans mt-0.5">
+              {rowSubtitle}
+            </p>
+          )}
         </div>
       </div>
 

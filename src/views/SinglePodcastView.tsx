@@ -13,6 +13,7 @@ import { useScrollMemory } from '../hooks/useScrollMemory';
 import { ShareButton } from '../components/ShareButton';
 import { ContentNotFound } from '../components/ContentNotFound';
 import { podcastPath, podcastEpisodePath } from '../lib/shareLinks';
+import { formatSubtitle } from '../lib/formatSubtitle';
 
 export function SinglePodcastView() {
   const { isPlaying, isLoading, togglePlay, currentTrackUrl, userLikes, toggleLike } = usePlayer();
@@ -117,7 +118,7 @@ export function SinglePodcastView() {
                 <button 
                   onClick={() => togglePlay(songsList[0]?.audioUrl, songsList[0] ? {
                     title: songsList[0].title,
-                    subtitle: playlist.title,
+                    subtitle: formatSubtitle([songsList[0].artist, playlist.title], songsList[0].title) || undefined,
                     image: songsList[0].imageUrl || playlist.imageUrl,
                     href: podcastEpisodePath(playlist.slug, songsList[0].slug),
                   } : undefined)}

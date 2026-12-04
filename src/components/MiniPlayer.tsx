@@ -8,6 +8,7 @@ import { ensureVinylStyle } from './VinylPlayButton';
 import { LikeButton } from './LikeButton';
 import { usePlayer } from '../contexts/PlayerContext';
 import { getStatIdFromPath } from '../lib/itemDetails';
+import { formatSubtitle } from '../lib/formatSubtitle';
 
 export interface NowPlaying {
   /** Titolo del brano / episodio / "Diretta" */
@@ -52,6 +53,7 @@ export function MiniPlayer({ visible, meta, playing, loading, onToggle, onOpen, 
   const resolvedId = meta?.href ? getStatIdFromPath(meta.href) : undefined;
   const likeItemId = isLikeableItemId(resolvedId) ? resolvedId : undefined;
   const isLiked = likeItemId ? userLikes.includes(likeItemId) : false;
+  const displaySubtitle = meta ? formatSubtitle([meta.subtitle], meta.title) : '';
 
   const isTouch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
   const swipeRef = useSwipe<HTMLDivElement>(
@@ -102,12 +104,9 @@ export function MiniPlayer({ visible, meta, playing, loading, onToggle, onOpen, 
               )}
               <span className="flex flex-col min-w-0">
                 <span className="font-space font-bold text-[13px] text-white truncate">{meta.title}</span>
-                {(loading ||
-                  (meta.subtitle &&
-                    meta.subtitle.replace(/\s+/g, ' ').trim().toLowerCase() !==
-                      meta.title.replace(/\s+/g, ' ').trim().toLowerCase())) && (
+                {(loading || displaySubtitle) && (
                   <span className="font-sans text-[11px] text-white/55 truncate">
-                    {loading ? 'Connessione…' : meta.subtitle}
+                    {loading ? 'Connessione…' : displaySubtitle}
                   </span>
                 )}
               </span>

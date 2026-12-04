@@ -13,6 +13,7 @@ import { useScrollMemory } from '../hooks/useScrollMemory';
 import { ShareButton } from '../components/ShareButton';
 import { ContentNotFound } from '../components/ContentNotFound';
 import { playlistPath, playlistTrackPath } from '../lib/shareLinks';
+import { formatSubtitle } from '../lib/formatSubtitle';
 
 export function SinglePlaylistView() {
   const { isPlaying, isLoading, togglePlay, currentTrackUrl, userLikes, toggleLike } = usePlayer();
@@ -117,7 +118,7 @@ export function SinglePlaylistView() {
                 <button 
                   onClick={() => togglePlay(songs[0]?.audioUrl, songs[0] ? {
                     title: songs[0].title,
-                    subtitle: playlist.title,
+                    subtitle: formatSubtitle([songs[0].artist, playlist.title], songs[0].title) || undefined,
                     image: songs[0].imageUrl || playlist.imageUrl,
                     href: playlistTrackPath(playlist.slug, songs[0].slug),
                   } : undefined)}

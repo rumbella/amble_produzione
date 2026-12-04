@@ -3,6 +3,7 @@ import { usePlayer } from '../contexts/PlayerContext';
 import type { NowPlaying } from './MiniPlayer';
 import { ShareButton } from './ShareButton';
 import { getStatIdFromPath } from '../lib/itemDetails';
+import { formatSubtitle } from '../lib/formatSubtitle';
 
 export interface SpotlightTracksSectionProps {
   title?: string;
@@ -68,10 +69,11 @@ export function SpotlightTracksSection({
           const trackImage = track.imageUrl;
           const isCurrent = currentTrackUrl === trackAudio;
           const isCurrentPlaying = isCurrent && isPlaying;
+          const trackSubtitle = formatSubtitle([track.artist], track.title);
           return (
             <div
               key={i}
-              onClick={() => togglePlay(trackAudio, { title: track.title, subtitle: track.artist, image: trackImage, href: track.href })}
+              onClick={() => togglePlay(trackAudio, { title: track.title, subtitle: trackSubtitle || undefined, image: trackImage, href: track.href })}
               className={`flex items-center justify-between p-3 rounded-2xl border transition-all duration-300 group cursor-pointer ${
                 isCurrent 
                   ? 'border-white/20 bg-white/[0.06] shadow-[0_4px_20px_rgba(255,46,85,0.15)]' 
@@ -113,9 +115,11 @@ export function SpotlightTracksSection({
                       {track.title}
                     </h3>
                   </div>
-                  <p className="text-xs text-white/50 truncate mt-1 font-sans">
-                    {track.artist}
-                  </p>
+                  {trackSubtitle && (
+                    <p className="text-xs text-white/50 truncate mt-1 font-sans">
+                      {trackSubtitle}
+                    </p>
+                  )}
                 </div>
               </div>
               {track.href && (

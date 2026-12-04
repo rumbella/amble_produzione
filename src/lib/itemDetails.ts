@@ -11,6 +11,8 @@ import {
   setTrackPath,
 } from './shareLinks';
 
+import { formatSubtitle } from './formatSubtitle';
+
 export type ItemCategory = 'djset' | 'playlist' | 'podcast' | 'talk' | 'live';
 
 export interface ItemDetails {
@@ -21,31 +23,11 @@ export interface ItemDetails {
   category: ItemCategory;
 }
 
-function norm(s: string): string {
-  return s.trim().toLowerCase();
-}
-
 /**
- * Formats a subtitle from up to two parts ("A • B"):
- * - If A and B coincide, keeps only one.
- * - If the resulting subtitle coincides with the title, returns an empty string.
+ * Formats a subtitle from up to two parts ("A • B") via shared formatSubtitle helper.
  */
 export function formatItemSubtitle(title: string, partA?: string, partB?: string): string {
-  const a = (partA || '').trim();
-  const b = (partB || '').trim();
-  let combined = '';
-
-  if (a && b) {
-    combined = norm(a) === norm(b) ? a : `${a} • ${b}`;
-  } else {
-    combined = a || b;
-  }
-
-  if (!combined || norm(combined) === norm(title)) {
-    return '';
-  }
-
-  return combined;
+  return formatSubtitle([partA, partB], title);
 }
 
 /**

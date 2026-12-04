@@ -45,6 +45,7 @@ import { USE_VINYL_PLAY } from './config/ui';
 import { AppToastHost } from './components/AppToast';
 import { FloatingHeartsProvider } from './components/FloatingHearts';
 import { LikeButton } from './components/LikeButton';
+import { formatSubtitle } from './lib/formatSubtitle';
 import {
   livePath,
   setPath,
@@ -687,7 +688,7 @@ function MusikTalkView() {
                 <button 
                   onClick={() => togglePlay(MUSIK_TALK_EPISODES[0]?.audioUrl, MUSIK_TALK_EPISODES[0] ? {
                     title: MUSIK_TALK_EPISODES[0].title,
-                    subtitle: 'Musik & Talk',
+                    subtitle: formatSubtitle([MUSIK_TALK_EPISODES[0].author, 'Musik & Talk'], MUSIK_TALK_EPISODES[0].title) || undefined,
                     image: MUSIK_TALK_EPISODES[0].imageUrl || bgUrl,
                     href: podcastEpisodePath('musik-talk', MUSIK_TALK_EPISODES[0].slug),
                   } : undefined)}
@@ -771,7 +772,7 @@ function SingleMusikTalkEpisodeView() {
 
   const epMeta = ep ? {
     title: ep.title,
-    subtitle: ep.author || 'Musik & Talk',
+    subtitle: formatSubtitle([ep.author, 'Musik & Talk'], ep.title) || undefined,
     image: bgUrl,
     href: currentHref,
   } : undefined;
@@ -789,7 +790,7 @@ function SingleMusikTalkEpisodeView() {
       const prevHref = podcastEpisodePath('musik-talk', prevEp.slug);
       playTrack(prevEp.audioUrl, {
         title: prevEp.title,
-        subtitle: prevEp.author || 'Musik & Talk',
+        subtitle: formatSubtitle([prevEp.author, 'Musik & Talk'], prevEp.title) || undefined,
         image: prevEp.imageUrl,
         href: prevHref,
       });
@@ -803,7 +804,7 @@ function SingleMusikTalkEpisodeView() {
       const nextHref = podcastEpisodePath('musik-talk', nextEp.slug);
       playTrack(nextEp.audioUrl, {
         title: nextEp.title,
-        subtitle: nextEp.author || 'Musik & Talk',
+        subtitle: formatSubtitle([nextEp.author, 'Musik & Talk'], nextEp.title) || undefined,
         image: nextEp.imageUrl,
         href: nextHref,
       });
@@ -844,6 +845,8 @@ function SingleMusikTalkEpisodeView() {
       />
     );
   }
+
+  const epSubtitle = formatSubtitle(['Musik & Talk', ep.author], ep.title);
 
   return (
     <motion.main
@@ -886,65 +889,69 @@ function SingleMusikTalkEpisodeView() {
           <PlayerTicker />
           <div 
             ref={playerSwipeRef}
-            className="glass-panel animated-gradient-border w-full px-6 py-4 sm:py-6 flex flex-col items-center text-center shrink-0 bg-[#0c0c0e]/45 backdrop-blur-md shadow-2xl rounded-3xl"
+            className="glass-panel animated-gradient-border w-full px-4 sm:px-6 py-4 sm:py-6 flex flex-col items-center text-center shrink-0 bg-[#0c0c0e]/45 backdrop-blur-md shadow-2xl rounded-3xl"
           >
             <h2 className="font-space text-[20px] sm:text-[24px] text-white tracking-widest leading-none mb-1">
               {ep.title}
             </h2>
 
-            <p className="font-sans text-[9px] sm:text-[10px] tracking-[0.15em] text-white/70 uppercase mt-2 mb-4">
-              Music & Talk • {ep.author}
-            </p>
+            {epSubtitle ? (
+              <p className="font-sans text-[9px] sm:text-[10px] tracking-[0.15em] text-white/70 uppercase mt-2 mb-4">
+                {epSubtitle}
+              </p>
+            ) : (
+              <div className="mb-3" />
+            )}
 
-            <div className="flex items-center justify-between w-full max-w-[320px]">
+            <div className="grid grid-cols-[1fr_1fr_auto_1fr_1fr] place-items-center w-full max-w-[340px] mx-auto">
               <LikeButton
                 itemId={itemId}
                 isLiked={isLiked}
                 onToggle={toggleLike}
                 size={22}
                 strokeWidth={isLiked ? 2.5 : 1}
-                className={`p-2 transition-transform hover:scale-110 flex items-center justify-center ${isLiked ? 'text-white' : 'text-white/80'}`}
+                className={`w-11 h-11 transition-transform hover:scale-110 flex items-center justify-center ${isLiked ? 'text-white' : 'text-white/80'}`}
                 iconClassName={isLiked ? 'fill-white' : ''}
                 ariaLabel="Like"
               />
 
-              <div className="flex items-center justify-center gap-2 sm:gap-4 w-full">
+              <button 
+                onClick={goToPrev}
+                className={`w-11 h-11 transition-transform hover:scale-110 flex items-center justify-center ${epIndex === 0 ? 'text-white/30 cursor-not-allowed' : 'text-white'}`}
+                disabled={epIndex === 0}
+                aria-label="Episodio precedente"
+              >
+                <SkipBack size={24} strokeWidth={2} />
+              </button>
+
+              {USE_VINYL_PLAY ? (
+                <VinylPlayButton
+                  artwork={ep.imageUrl}
+                  playing={trackIsPlaying}
+                  loading={trackIsLoading}
+                  onClick={() => togglePlay(ep.audioUrl, epMeta)}
+                  size={84}
+                />
+              ) : (
                 <button 
-                  onClick={goToPrev}
-                  className={`p-2 transition-transform hover:scale-110 flex items-center justify-center ${epIndex === 0 ? 'text-white/30 cursor-not-allowed' : 'text-white'}`}
-                  disabled={epIndex === 0}
+                  onClick={() => togglePlay(ep.audioUrl, epMeta)}
+                  className={`w-16 h-16 rounded-full bg-white text-black flex items-center justify-center hover:scale-105 transition-transform ${trackIsPlaying && !trackIsLoading ? 'play-pulse' : ''}`}
+                  aria-label={trackIsLoading ? "Connessione in corso" : trackIsPlaying ? "Pause" : "Play"}
                 >
-                  <SkipBack size={24} strokeWidth={2} />
+                  <PlayButtonIcon playing={trackIsPlaying} loading={trackIsLoading} size={28} />
                 </button>
+              )}
 
-                {USE_VINYL_PLAY ? (
-                  <VinylPlayButton
-                    artwork={ep.imageUrl}
-                    playing={trackIsPlaying}
-                    loading={trackIsLoading}
-                    onClick={() => togglePlay(ep.audioUrl, epMeta)}
-                    size={84}
-                  />
-                ) : (
-                  <button 
-                    onClick={() => togglePlay(ep.audioUrl, epMeta)}
-                    className={`w-16 h-16 rounded-full bg-white text-black flex items-center justify-center hover:scale-105 transition-transform mx-2 ${trackIsPlaying && !trackIsLoading ? 'play-pulse' : ''}`}
-                    aria-label={trackIsLoading ? "Connessione in corso" : trackIsPlaying ? "Pause" : "Play"}
-                  >
-                    <PlayButtonIcon playing={trackIsPlaying} loading={trackIsLoading} size={28} />
-                  </button>
-                )}
+              <button 
+                onClick={goToNext}
+                className={`w-11 h-11 transition-transform hover:scale-110 flex items-center justify-center ${epIndex === MUSIK_TALK_EPISODES.length - 1 ? 'text-white/30 cursor-not-allowed' : 'text-white'}`}
+                disabled={epIndex === MUSIK_TALK_EPISODES.length - 1}
+                aria-label="Episodio successivo"
+              >
+                <SkipForward size={24} strokeWidth={2} />
+              </button>
 
-                <button 
-                  onClick={goToNext}
-                  className={`p-2 transition-transform hover:scale-110 flex items-center justify-center ${epIndex === MUSIK_TALK_EPISODES.length - 1 ? 'text-white/30 cursor-not-allowed' : 'text-white'}`}
-                  disabled={epIndex === MUSIK_TALK_EPISODES.length - 1}
-                >
-                  <SkipForward size={24} strokeWidth={2} />
-                </button>
-              </div>
-
-              <ShareButton target={shareTarget} statId={itemId} />
+              <ShareButton target={shareTarget} statId={itemId} className="w-11 h-11" />
             </div>
           </div>
         </div>
@@ -978,6 +985,7 @@ function HomeView({ homeConfig, liveTrack, isActive = true }: { homeConfig: Home
     },
   }, isTouch);
   const playerSwipeRef = useSwipe<HTMLDivElement>({ onLongPress: () => share(liveShareTarget) }, isTouch);
+  const liveArtistSubtitle = formatSubtitle([liveTrack.artist ?? undefined], liveTrack.title ?? undefined);
 
   return (
     <motion.main
@@ -1028,9 +1036,9 @@ function HomeView({ homeConfig, liveTrack, isActive = true }: { homeConfig: Home
                         {liveTrack.title}
                       </p>
                     </div>
-                    {liveTrack.artist && (
+                    {liveArtistSubtitle && (
                       <p className="w-full font-sans text-white/60 text-[11px] leading-[1.15] truncate mt-[2px]">
-                        {liveTrack.artist}
+                        {liveArtistSubtitle}
                       </p>
                     )}
                   </div>
@@ -1038,7 +1046,7 @@ function HomeView({ homeConfig, liveTrack, isActive = true }: { homeConfig: Home
               )}
             </AnimatePresence>
 
-            <div className={`flex items-center justify-between w-full max-w-[260px] ${!liveTrack.title ? 'mt-2' : ''}`}>
+            <div className={`grid grid-cols-3 place-items-center w-full max-w-[340px] mx-auto ${!liveTrack.title ? 'mt-2' : ''}`}>
               <LikeButton
                 itemId={itemId}
                 isLiked={isLiked}
@@ -1170,7 +1178,7 @@ function LegacyMusikTalkEpisodeRedirect() {
     if (!liveIsCurrent) return;
     setNowPlaying({
       title: liveTrack.title ?? 'Radio Amblè Live',
-      subtitle: liveTrack.title ? (liveTrack.artist ?? undefined) : 'In diretta dall’Amblè',
+      subtitle: liveTrack.title ? (formatSubtitle([liveTrack.artist ?? undefined], liveTrack.title) || undefined) : 'In diretta dall’Amblè',
       image: liveTrack.artwork ?? 'https://radioamble-cdn.b-cdn.net/logo_radioamble.png',
       href: '/live',
     });
