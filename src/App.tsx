@@ -727,7 +727,7 @@ function MusikTalkView() {
               </div>
               {campaign && (
                 <div className="mt-5 flex justify-center md:justify-start">
-                  <CampaignPlayerSponsor sponsor={campaign.sponsor} compact />
+                  <CampaignPlayerSponsor sponsor={campaign.sponsor} />
                 </div>
               )}
             </div>
@@ -879,7 +879,10 @@ function SingleMusikTalkEpisodeView() {
       {heart.layer}
       {toast}
       {/* Scoped Full-Page Background (campaign > editorial > default episode cover) */}
-      <PageBackground background={background} fallbackImage={bgUrl} />
+      <PageBackground
+        background={background}
+        fallbackImage={bgUrl || 'https://radioamble-cdn.b-cdn.net/Musik%20%26%20Talk/post%20animato%20musik%26talk%20%20(5).jpg'}
+      />
 
       {/* Sponsor Marquee Bar if campaign has marquee items */}
       {campaign && hasMarquee && (

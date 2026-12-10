@@ -25,14 +25,14 @@ export function CampaignPlayerSponsor({
       src={sponsor.logoUrl}
       alt={sponsor.name || 'Sponsor'}
       className={`block w-auto object-contain select-none pointer-events-none ${
-        compact ? 'max-w-[130px] max-h-[28px]' : 'max-w-[190px] max-h-[40px] sm:max-h-[46px]'
+        compact ? 'h-6 max-w-[160px]' : 'h-8 md:h-10 max-w-[240px] md:max-w-[300px]'
       }`}
       referrerPolicy="no-referrer"
     />
   ) : (
     <span
       className={`font-space font-bold uppercase tracking-[0.16em] text-white/90 ${
-        compact ? 'text-[10px]' : 'text-xs'
+        compact ? 'text-[10px]' : 'text-sm md:text-base'
       }`}
     >
       {sponsor.name}
@@ -42,7 +42,7 @@ export function CampaignPlayerSponsor({
   return (
     <div className={`flex flex-col items-center ${className}`}>
       {sponsor.label && (
-        <span className="text-[9px] leading-none tracking-wider text-white/45 font-sans mb-1">
+        <span className="text-[9px] md:text-[10px] leading-none tracking-wider text-white/55 font-sans mb-1.5">
           {sponsor.label}
         </span>
       )}

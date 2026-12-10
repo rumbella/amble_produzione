@@ -1682,7 +1682,7 @@ export function AdminSponsorships({
           <div className="relative w-full max-w-[300px] aspect-[9/19] rounded-[28px] overflow-hidden border border-white/15 bg-[#0a0a0a]">
             <PageBackground
               background={previewDressing.background}
-              fallbackImage={previewView === 'player' || previewContent.targetId === 'musiktalk' ? previewContent.imageUrl : undefined}
+              fallbackImage={previewContent.imageUrl}
               contained
             />
 

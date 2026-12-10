@@ -36,8 +36,8 @@ export const PageBackground = React.memo(function PageBackground({
   }, [bgSignature]);
 
   const wrapperCls = contained
-    ? `absolute inset-0 w-full h-full pointer-events-none overflow-hidden select-none bg-[#0a0a0a] ${className}`
-    : `fixed inset-0 w-full -z-10 pointer-events-none overflow-hidden select-none bg-[#0a0a0a] ${className}`;
+    ? `absolute inset-0 z-0 w-full h-full pointer-events-none overflow-hidden select-none bg-[#0a0a0a] ${className}`
+    : `fixed inset-0 z-0 w-full pointer-events-none overflow-hidden select-none bg-[#0a0a0a] ${className}`;
 
   const wrapperStyle = contained ? undefined : { height: 'var(--app-height, 100dvh)' };
 
@@ -56,15 +56,14 @@ export const PageBackground = React.memo(function PageBackground({
         <img
           src={fallbackImage}
           alt=""
-          className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none"
+          className="absolute inset-0 w-full h-full object-cover object-center blur-md scale-105 transform-gpu pointer-events-none"
           referrerPolicy="no-referrer"
         />
-        <div className="absolute inset-0 bg-red-950/25 mix-blend-multiply pointer-events-none" />
         <div
           className="absolute inset-0 bg-black pointer-events-none transition-opacity duration-300"
           style={{ opacity: overlayOpacity }}
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0a] via-transparent to-black/60 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0a]/90 via-transparent to-black/50 pointer-events-none" />
       </div>
     );
   }

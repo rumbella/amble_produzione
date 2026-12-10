@@ -51,8 +51,8 @@ export function SinglePodcastView() {
     <motion.main
       className="absolute inset-0 z-30 w-full h-full min-h-full bg-[#0a0a0a] overflow-hidden"
     >
-      {/* Scoped Full-Page Background (campaign > editorial > neutral) */}
-      <PageBackground background={background} />
+      {/* Scoped Full-Page Background (campaign > editorial > default cover) */}
+      <PageBackground background={background} fallbackImage={playlist.imageUrl} />
 
       {/* Sponsor Marquee Bar if campaign has marquee items */}
       {campaign && hasMarquee && (
@@ -126,7 +126,7 @@ export function SinglePodcastView() {
               </div>
               {campaign && (
                 <div className="mt-5 flex justify-center md:justify-start">
-                  <CampaignPlayerSponsor sponsor={campaign.sponsor} compact />
+                  <CampaignPlayerSponsor sponsor={campaign.sponsor} />
                 </div>
               )}
             </div>
