@@ -6,6 +6,7 @@ import { getLikedItemDetails } from '../lib/itemDetails';
 import { HomeBackground } from '../components/HomeBackground';
 import { PlayerSponsor } from '../components/PlayerSponsor';
 import { PlayerTicker } from '../components/PlayerTicker';
+import { AdminSponsorships } from '../components/admin/AdminSponsorships';
 import { FALLBACK_CONFIG, fetchHomepageConfig } from '../hooks/useHomepageConfig';
 import {
   CDN_BASE,
@@ -718,6 +719,7 @@ const MODES: { id: HomeBgMode; label: string; Icon: typeof Film }[] = [
 ];
 
 function Editor({ password, onLogout }: { password: string; onLogout: () => void }) {
+  const [section, setSection] = useState<'homepage' | 'sponsorships'>('homepage');
   const [draft, setDraft] = useState<HomepageConfig | null>(null);
   const [bulk, setBulk] = useState('');
   const [status, setStatus] = useState<{ kind: 'ok' | 'warn' | 'error'; text: string } | null>(null);
@@ -785,33 +787,61 @@ function Editor({ password, onLogout }: { password: string; onLogout: () => void
 
   return (
     <div className="h-[100dvh] overflow-y-auto overscroll-contain bg-[#0a0a0a] text-white">
-      <header className="sticky top-0 z-20 flex items-center justify-between px-5 py-3 border-b border-white/10 bg-[#0a0a0a]/90 backdrop-blur">
-        <h1 className="font-space font-bold tracking-widest text-sm">RADIOAMBLÈ · HOMEPAGE</h1>
+      <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-b border-white/10 bg-[#0a0a0a]/90 backdrop-blur">
+        <div className="flex items-center gap-4">
+          <h1 className="font-space font-bold tracking-widest text-sm">RADIOAMBLÈ · ADMIN</h1>
+          <nav className="flex items-center gap-1 rounded-lg bg-white/5 p-1 border border-white/10">
+            <button
+              type="button"
+              onClick={() => setSection('homepage')}
+              className={`px-3 py-1.5 rounded-md text-xs font-space font-bold uppercase tracking-wider transition cursor-pointer ${
+                section === 'homepage' ? 'bg-white text-black' : 'text-white/65 hover:text-white'
+              }`}
+            >
+              Homepage
+            </button>
+            <button
+              type="button"
+              onClick={() => setSection('sponsorships')}
+              className={`px-3 py-1.5 rounded-md text-xs font-space font-bold uppercase tracking-wider transition cursor-pointer ${
+                section === 'sponsorships' ? 'bg-white text-black' : 'text-white/65 hover:text-white'
+              }`}
+            >
+              Sponsorizzazioni
+            </button>
+          </nav>
+        </div>
         <div className="flex items-center gap-2">
-          <button
-            onClick={save}
-            disabled={saving}
-            className="flex items-center gap-2 rounded-md bg-white text-black text-sm font-bold px-4 py-2 disabled:opacity-40"
-          >
-            <Save size={16} /> {saving ? 'Salvo…' : 'Salva e pubblica'}
-          </button>
-          <button onClick={onLogout} className="p-2 text-white/50 hover:text-white" aria-label="Esci">
+          {section === 'homepage' && (
+            <button
+              onClick={save}
+              disabled={saving}
+              className="flex items-center gap-2 rounded-md bg-white text-black text-sm font-bold px-4 py-2 disabled:opacity-40 cursor-pointer"
+            >
+              <Save size={16} /> {saving ? 'Salvo…' : 'Salva e pubblica'}
+            </button>
+          )}
+          <button onClick={onLogout} className="p-2 text-white/50 hover:text-white cursor-pointer" aria-label="Esci">
             <LogOut size={18} />
           </button>
         </div>
       </header>
 
-      {status && (
-        <div
-          className={`mx-5 mt-4 rounded-md px-4 py-3 text-sm ${
-            status.kind === 'ok' ? 'bg-emerald-500/15 text-emerald-300' : status.kind === 'warn' ? 'bg-amber-500/15 text-amber-300' : 'bg-red-500/15 text-red-300'
-          }`}
-        >
-          {status.text}
-        </div>
-      )}
+      {section === 'sponsorships' ? (
+        <AdminSponsorships password={password} onLogout={onLogout} />
+      ) : (
+        <>
+          {status && (
+            <div
+              className={`mx-5 mt-4 rounded-md px-4 py-3 text-sm ${
+                status.kind === 'ok' ? 'bg-emerald-500/15 text-emerald-300' : status.kind === 'warn' ? 'bg-amber-500/15 text-amber-300' : 'bg-red-500/15 text-red-300'
+              }`}
+            >
+              {status.text}
+            </div>
+          )}
 
-      <div className="grid md:grid-cols-[1fr_320px] gap-8 p-5">
+          <div className="grid md:grid-cols-[1fr_320px] gap-8 p-5">
         <section className="space-y-6 min-w-0">
           {/* Modalità */}
           <div>
@@ -973,7 +1003,9 @@ function Editor({ password, onLogout }: { password: string; onLogout: () => void
             </div>
           </div>
         </aside>
-      </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

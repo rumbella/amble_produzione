@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-04T00:00:00.000Z",
+  "campaigns": [
+    {
+      "id": "disclaimer-scheggia-impazzita",
+      "active": true,
+      "name": "Disclaimer Official × Scheggia Impazzita",
+      "sponsor": {
+        "name": "Disclaimer Official",
+        "logoUrl": "https://radioamble-cdn.b-cdn.net/Phoenix/Disclaimer/Immagini/disclaimer/Screenshot_2026-06-15_11.39.16-removebg-preview.png",
+        "link": "https://disclaimerofficial.com/",
+        "label": "sponsored by"
+      },
+      "targets": [
+        "podcast:5"
+      ],
+      "background": {
+        "mode": "slideshow",
+        "items": [
+          {
+            "url": "https://radioamble-cdn.b-cdn.net/Phoenix/Disclaimer/Immagini/disclaimer/6P9A1302.jpg",
+            "type": "image"
+          },
+          {
+            "url": "https://radioamble-cdn.b-cdn.net/Phoenix/Disclaimer/Immagini/disclaimer/6P9A0466.jpg",
+            "type": "image"
+          },
+          {
+            "url": "https://radioamble-cdn.b-cdn.net/Phoenix/Disclaimer/Immagini/disclaimer/6P9A1066.jpg",
+            "type": "image"
+          },
+          {
+            "url": "https://radioamble-cdn.b-cdn.net/Phoenix/Disclaimer/Immagini/disclaimer/6P9A1321.jpg",
+            "type": "image"
+          },
+          {
+            "url": "https://radioamble-cdn.b-cdn.net/Phoenix/Disclaimer/Immagini/disclaimer/6P9A1781.jpg",
+            "type": "image"
+          }
+        ],
+        "imageDuration": 5,
+        "overlay": 0.6
+      },
+      "marquee": {
+        "items": [
+          "OFFERTO DA DISCLAIMER OFFICIAL",
+          "URBAN STREETWEAR & SOUND CULTURE"
+        ]
+      },
+      "updatedAt": "2026-12-04T00:00:00.000Z"
+    }
+  ],
+  "backgrounds": []
+}

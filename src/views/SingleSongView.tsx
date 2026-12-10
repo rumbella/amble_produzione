@@ -3,13 +3,13 @@ import { useParams, useNavigate } from 'react-router';
 import { motion } from 'motion/react';
 import { SkipBack, SkipForward } from 'lucide-react';
 import { MUSIC_PLAYLISTS, getPlaylistSongs } from '../data/podcasts';
-import PlayerTicker from '../components/PlayerTicker';
 import { PlayButtonIcon } from '../components/PlayButtonIcon';
 import { usePlayer } from '../contexts/PlayerContext';
 import { usePlayerHeightObserver } from '../hooks/usePlayerHeightObserver';
+import { usePageDressing } from '../hooks/usePageDressing';
 import { PageBackground } from '../components/PageBackground';
 import { SponsorMarquee } from '../components/SponsorMarquee';
-import { SponsorSpotModal, useSponsorSpot } from '../components/SponsorSpotModal';
+import { CampaignPlayerSponsor } from '../components/CampaignPlayerSponsor';
 import { useSwipe } from '../hooks/useSwipe';
 import { useHeartBurst } from '../components/HeartBurst';
 import { ShareButton, useShare } from '../components/ShareButton';
@@ -32,8 +32,9 @@ export function SingleSongView() {
   const sIndex = songs.findIndex(s => s.slug === trackSlug);
   const song = sIndex !== -1 ? songs[sIndex] : undefined;
 
-  const sponsor = song?.sponsor || playlist?.sponsor;
-  const { isOpen: isSpotOpen, openSpot, closeSpot } = useSponsorSpot(sponsor);
+  const { campaign, background } = usePageDressing(playlist ? `playlist:${playlist.id}` : '');
+  const marqueeItems = campaign?.marquee?.items ?? [];
+  const hasMarquee = marqueeItems.length > 0;
 
   const songAudio = song?.audioUrl ?? '';
   const itemId = playlist && sIndex !== -1 ? `playlist_song:${playlist.id}:${sIndex}` : '';
@@ -126,42 +127,34 @@ export function SingleSongView() {
     >
       {heart.layer}
       {toast}
-      {/* Level 3: Scoped Full-Page Background */}
-      <PageBackground 
-        type={sponsor ? sponsor.backgroundType : song?.imageUrl || playlist?.imageUrl ? 'image' : 'neutral'}
-        src={sponsor ? sponsor.backgroundSrc : song?.imageUrl || playlist?.imageUrl}
+      {/* Scoped Full-Page Background (campaign > editorial > default cover) */}
+      <PageBackground
+        background={background}
+        fallbackImage={song?.imageUrl || playlist?.imageUrl}
       />
 
-      {/* Sponsor Marquee Bar if entity has sponsor */}
-      {sponsor && (
+      {/* Sponsor Marquee Bar if campaign has marquee items */}
+      {campaign && hasMarquee && (
         <div className="absolute top-[calc(var(--header-safe-pt)+42px)] md:top-[calc(env(safe-area-inset-top,0px)+3rem)] left-0 right-0 z-40 md:pl-[80px]">
-          <SponsorMarquee 
-            sponsor={sponsor} 
-            onOpenSpot={openSpot} 
+          <SponsorMarquee
+            items={marqueeItems}
+            sponsorName={campaign.sponsor.name}
+            link={campaign.sponsor.link}
           />
         </div>
       )}
 
-      {/* Sponsor Video Spot Modal */}
-      {sponsor && (
-        <SponsorSpotModal 
-          sponsor={sponsor}
-          isOpen={isSpotOpen}
-          onClose={closeSpot}
-        />
-      )}
-
       {/* The Player Box in normal flex flow */}
       <div className={`relative z-10 w-full max-w-[500px] h-full flex flex-col justify-end items-center pb-2 md:pb-6 px-6 mx-auto pointer-events-auto ${
-        sponsor ? 'pt-16 sm:pt-20' : ''
+        hasMarquee ? 'pt-16 sm:pt-20' : ''
       }`}>
         <div className="flex-1 min-h-[10px]" />
         <div ref={playerCardRef} className="shrink-0 flex flex-col items-center w-full">
-          <PlayerTicker />
           <div 
             ref={playerSwipeRef}
             className="glass-panel animated-gradient-border w-full px-4 sm:px-6 py-4 sm:py-6 flex flex-col items-center text-center shrink-0 bg-[#0c0c0e]/45 backdrop-blur-md shadow-2xl rounded-3xl"
           >
+          {campaign && <CampaignPlayerSponsor sponsor={campaign.sponsor} className="mb-3" />}
           <h2 className="font-space text-[20px] sm:text-[24px] text-white tracking-widest leading-none mb-1 max-w-full truncate">
             {song.title}
           </h2>

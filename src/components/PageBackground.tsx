@@ -1,109 +1,75 @@
-import React, { useState, useEffect } from 'react';
+import React, { useMemo } from 'react';
+import { HomeBackground } from './HomeBackground';
+import { Background, backgroundToHomeConfig, hasBackgroundMedia } from '../types/sponsorships';
 
 export interface PageBackgroundProps {
-  type?: 'neutral' | 'video' | 'image' | 'slideshow';
-  src?: string | string[];
-  poster?: string;
+  /** Sfondo configurato da campagna sponsor o sfondo editoriale */
+  background?: Background;
+  /** Immagine di default del contenuto (copertina/foto DJ) quando non c'è uno sfondo personalizzato */
+  fallbackImage?: string;
+  /** Scurimento per il fallback immagine (default 0.6) */
   overlayOpacity?: number;
+  /** Se true renderizza absolute nel contenitore padre (usato nell'anteprima telefono in /admin) */
+  contained?: boolean;
   className?: string;
 }
 
 /**
- * Reusable full-page edge-to-edge background layer.
- * 
- * - Positioned fixed with inset-0, covering the entire viewport edge-to-edge
- * - Uses var(--app-height, 100dvh) for cross-device mobile/PWA reliability
- * - Ignores safe areas so visuals bleed seamlessly behind status bars and notches
- * - Lowest z-index (-z-10) so content, player, header, and navbar stay perfectly legible
- * - Scoped: Mounted ONLY within the page component requesting it, NEVER in App/global layout
+ * Sfondo full-page riutilizzabile per le pagine di contenuto.
+ * Quando è presente un `background` (campagna o editoriale), usa esattamente
+ * lo stesso motore `HomeBackground` della homepage (video affidabile su mobile,
+ * poster, risparmio dati, nessun load() al primo mount, WebGL slideshow).
  */
-export function PageBackground({
-  type = 'neutral',
-  src,
-  poster,
+export const PageBackground = React.memo(function PageBackground({
+  background,
+  fallbackImage,
   overlayOpacity = 0.6,
+  contained = false,
   className = '',
 }: PageBackgroundProps) {
-  // Slideshow rotation logic
-  const images = Array.isArray(src) ? src : src ? [src] : [];
-  const [activeSlideIndex, setActiveSlideIndex] = useState(0);
+  const bgSignature = hasBackgroundMedia(background) ? JSON.stringify(background) : '';
 
-  useEffect(() => {
-    if (type !== 'slideshow' || images.length <= 1) return;
+  const homeConfig = useMemo(() => {
+    if (!bgSignature || !background) return null;
+    return backgroundToHomeConfig(background);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bgSignature]);
 
-    const interval = setInterval(() => {
-      setActiveSlideIndex((prev) => (prev + 1) % images.length);
-    }, 5000);
+  const wrapperCls = contained
+    ? `absolute inset-0 w-full h-full pointer-events-none overflow-hidden select-none bg-[#0a0a0a] ${className}`
+    : `fixed inset-0 w-full -z-10 pointer-events-none overflow-hidden select-none bg-[#0a0a0a] ${className}`;
 
-    return () => clearInterval(interval);
-  }, [type, images.length]);
+  const wrapperStyle = contained ? undefined : { height: 'var(--app-height, 100dvh)' };
 
-  // If neutral or no media source provided, render solid neutral color
-  if (type === 'neutral' || !src) {
+  if (homeConfig) {
     return (
-      <div 
-        className={`fixed inset-0 w-full -z-10 pointer-events-none bg-[#0a0a0a] ${className}`}
-        style={{ height: 'var(--app-height, 100dvh)' }}
-        aria-hidden="true"
-      />
+      <div className={wrapperCls} style={wrapperStyle} aria-hidden="true">
+        <HomeBackground config={homeConfig} />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0a] via-transparent to-black/50 pointer-events-none" />
+      </div>
     );
   }
 
-  return (
-    <div 
-      className={`fixed inset-0 w-full -z-10 pointer-events-none overflow-hidden select-none bg-[#0a0a0a] ${className}`}
-      style={{ height: 'var(--app-height, 100dvh)' }}
-      aria-hidden="true"
-    >
-      {/* 1. Video Background */}
-      {type === 'video' && typeof src === 'string' && (
-        <video
-          autoPlay
-          loop
-          muted
-          playsInline
-          poster={poster}
-          className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none"
-          src={src}
-        />
-      )}
-
-      {/* 2. Single Image Background */}
-      {type === 'image' && (
+  if (fallbackImage) {
+    return (
+      <div className={wrapperCls} style={wrapperStyle} aria-hidden="true">
         <img
-          src={typeof src === 'string' ? src : src[0]}
+          src={fallbackImage}
           alt=""
           className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none"
           referrerPolicy="no-referrer"
         />
-      )}
+        <div className="absolute inset-0 bg-red-950/25 mix-blend-multiply pointer-events-none" />
+        <div
+          className="absolute inset-0 bg-black pointer-events-none transition-opacity duration-300"
+          style={{ opacity: overlayOpacity }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0a] via-transparent to-black/60 pointer-events-none" />
+      </div>
+    );
+  }
 
-      {/* 3. Slideshow Crossfade Background */}
-      {type === 'slideshow' && images.length > 0 && (
-        <div className="absolute inset-0 w-full h-full">
-          {images.map((imgSrc, idx) => (
-            <img
-              key={imgSrc + idx}
-              src={imgSrc}
-              alt=""
-              className={`absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-1000 ease-in-out pointer-events-none ${
-                idx === activeSlideIndex ? 'opacity-100' : 'opacity-0'
-              }`}
-              referrerPolicy="no-referrer"
-            />
-          ))}
-        </div>
-      )}
-
-      {/* Dark overlay & brand multiply tint for text readability */}
-      <div className="absolute inset-0 bg-red-950/25 mix-blend-multiply pointer-events-none" />
-      <div 
-        className="absolute inset-0 bg-black pointer-events-none transition-opacity duration-300"
-        style={{ opacity: overlayOpacity }}
-      />
-      <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0a] via-transparent to-black/60 pointer-events-none" />
-    </div>
-  );
-}
+  return <div className={wrapperCls} style={wrapperStyle} aria-hidden="true" />;
+});
 
 export default PageBackground;

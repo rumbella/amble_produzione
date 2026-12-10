@@ -32,7 +32,8 @@ import { useHomepageConfig } from './hooks/useHomepageConfig';
 import type { HomepageConfig } from './types/homepage';
 import { PageBackground } from './components/PageBackground';
 import { SponsorMarquee } from './components/SponsorMarquee';
-import { SponsorSpotModal, useSponsorSpot } from './components/SponsorSpotModal';
+import { CampaignPlayerSponsor } from './components/CampaignPlayerSponsor';
+import { usePageDressing } from './hooks/usePageDressing';
 import { useSwipe, SwipeDir } from './hooks/useSwipe';
 import { useHeartBurst } from './components/HeartBurst';
 import { MiniPlayer } from './components/MiniPlayer';
@@ -632,6 +633,9 @@ function MusikTalkView() {
   const navigate = useNavigate();
   const [bgUrl] = useState(() => "https://radioamble-cdn.b-cdn.net/Musik%20%26%20Talk/post%20animato%20musik%26talk%20%20(5).jpg");
   const scrollRef = useScrollMemory();
+  const { campaign, background } = usePageDressing('musiktalk');
+  const marqueeItems = campaign?.marquee?.items ?? [];
+  const hasMarquee = marqueeItems.length > 0;
   const listHasCurrent = MUSIK_TALK_EPISODES.some(s => s.audioUrl === currentTrackUrl);
   const listIsPlaying = isPlaying && listHasCurrent;
   const listIsLoading = isLoading && listHasCurrent;
@@ -640,13 +644,26 @@ function MusikTalkView() {
     <motion.main
       className="absolute inset-0 z-30 w-full h-full min-h-full bg-[#0a0a0a] overflow-hidden"
     >
-      {/* Immersive Background */}
-      <PageBackground type="image" src={bgUrl} />
+      {/* Immersive Background (campaign > editorial > default Musik & Talk artwork) */}
+      <PageBackground background={background} fallbackImage={bgUrl} />
+
+      {/* Sponsor Marquee Bar if campaign has marquee items */}
+      {campaign && hasMarquee && (
+        <div className="absolute top-[calc(var(--header-safe-pt)+42px)] md:top-[calc(env(safe-area-inset-top,0px)+3rem)] left-0 right-0 z-40 md:pl-[80px]">
+          <SponsorMarquee
+            items={marqueeItems}
+            sponsorName={campaign.sponsor.name}
+            link={campaign.sponsor.link}
+          />
+        </div>
+      )}
 
       {/* Content Area */}
       <div 
         ref={scrollRef}
-        className="absolute inset-0 overflow-y-auto z-10 w-full h-full flex flex-col p-6 sm:p-10 page-top-spacing md:pl-[104px]"
+        className={`absolute inset-0 overflow-y-auto z-10 w-full h-full flex flex-col p-6 sm:p-10 ${
+          hasMarquee ? 'page-top-spacing-sponsored' : 'page-top-spacing'
+        } md:pl-[104px]`}
       >
         <div className="w-full max-w-[1200px] mx-auto pb-44">
           
@@ -708,6 +725,11 @@ function MusikTalkView() {
                   variant="pill"
                 />
               </div>
+              {campaign && (
+                <div className="mt-5 flex justify-center md:justify-start">
+                  <CampaignPlayerSponsor sponsor={campaign.sponsor} compact />
+                </div>
+              )}
             </div>
           </div>
 
@@ -758,8 +780,9 @@ function SingleMusikTalkEpisodeView() {
   const epIndex = MUSIK_TALK_EPISODES.findIndex(ep => ep.slug === episodeSlug);
   const ep = epIndex !== -1 ? MUSIK_TALK_EPISODES[epIndex] : undefined;
 
-  const sponsor = ep?.sponsor;
-  const { isOpen: isSpotOpen, openSpot, closeSpot } = useSponsorSpot(sponsor);
+  const { campaign, background } = usePageDressing('musiktalk');
+  const marqueeItems = campaign?.marquee?.items ?? [];
+  const hasMarquee = marqueeItems.length > 0;
 
   const bgUrl = ep?.imageUrl;
   const itemId = ep ? `musiktalk_ep:${ep.id}` : '';
@@ -855,42 +878,31 @@ function SingleMusikTalkEpisodeView() {
     >
       {heart.layer}
       {toast}
-      {/* Level 3: Scoped Full-Page Background */}
-      <PageBackground 
-        type={sponsor ? sponsor.backgroundType : bgUrl ? 'image' : 'neutral'}
-        src={sponsor ? sponsor.backgroundSrc : bgUrl}
-      />
+      {/* Scoped Full-Page Background (campaign > editorial > default episode cover) */}
+      <PageBackground background={background} fallbackImage={bgUrl} />
 
-      {/* Sponsor Marquee Bar if entity has sponsor */}
-      {sponsor && (
+      {/* Sponsor Marquee Bar if campaign has marquee items */}
+      {campaign && hasMarquee && (
         <div className="absolute top-[calc(var(--header-safe-pt)+42px)] md:top-[calc(env(safe-area-inset-top,0px)+3rem)] left-0 right-0 z-40 md:pl-[80px]">
-          <SponsorMarquee 
-            sponsor={sponsor} 
-            onOpenSpot={openSpot} 
+          <SponsorMarquee
+            items={marqueeItems}
+            sponsorName={campaign.sponsor.name}
+            link={campaign.sponsor.link}
           />
         </div>
       )}
 
-      {/* Sponsor Video Spot Modal */}
-      {sponsor && (
-        <SponsorSpotModal 
-          sponsor={sponsor}
-          isOpen={isSpotOpen}
-          onClose={closeSpot}
-        />
-      )}
-
       {/* The Player Box in normal flex flow */}
       <div className={`relative z-10 w-full max-w-[500px] h-full flex flex-col justify-end items-center pb-2 md:pb-6 px-6 mx-auto pointer-events-auto ${
-        sponsor ? 'pt-16 sm:pt-20' : ''
+        hasMarquee ? 'pt-16 sm:pt-20' : ''
       }`}>
         <div className="flex-1 min-h-[10px]" />
         <div ref={playerCardRef} className="shrink-0 flex flex-col items-center w-full">
-          <PlayerTicker />
           <div 
             ref={playerSwipeRef}
             className="glass-panel animated-gradient-border w-full px-4 sm:px-6 py-4 sm:py-6 flex flex-col items-center text-center shrink-0 bg-[#0c0c0e]/45 backdrop-blur-md shadow-2xl rounded-3xl"
           >
+            {campaign && <CampaignPlayerSponsor sponsor={campaign.sponsor} className="mb-3" />}
             <h2 className="font-space text-[20px] sm:text-[24px] text-white tracking-widest leading-none mb-1">
               {ep.title}
             </h2>

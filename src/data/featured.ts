@@ -23,14 +23,12 @@
  *    - grid-10 (image, ratio 0.7): "Progressive Masterclass" (Francesco Farfa)
  *    - grid-11 (image, ratio 1.5): "Mainstage Crowd Anthems" (RadioAmblé Live)
  * 
- * 5. MOCK_FEATURED_SLOTS (7 slot full-width per il feed):
+ * 5. MOCK_FEATURED_SLOTS (5 slot full-width per il feed):
  *    - slot-djset-highlight (type: 'djset', isHighlight: true): "Francesco Farfa Live @ Amblé"
- *    - slot-adv-active (type: 'adv', isSponsored: true, expiresAt: '2028-12-31'): "Live Your Music - Heineken Sessions"
  *    - slot-promo (type: 'promo'): "Summer Dance Festival 2026" (RadioAmblé Official)
  *    - slot-djset (type: 'djset'): "Alex Neri exclusive 90 MINS session"
  *    - slot-video-art (type: 'video_art'): "Neon Lightwaves Rhythm - Abstract 4K"
  *    - slot-podcast (type: 'podcast'): "Albi Scotti in-depth interview"
- *    - slot-adv-expired (type: 'adv', isSponsored: true, expiresAt: '2024-12-31'): "Winter Selection 2025"
  */
 
 import { GridItem, FeaturedSlot } from '../types';
@@ -169,16 +167,6 @@ export const MOCK_FEATURED_SLOTS: FeaturedSlot[] = [
     videoUrl: 'https://radioamble-cdn.b-cdn.net/video/From%20KlickPin%20CF%20%D0%9F%D0%B8%D0%BD%20%D0%BD%D0%B0%20%D0%B4%D0%BE%D1%81%D0%BA%D0%B5%20%D0%91%D1%8B%D1%81%D1%82%D1%80%D0%BE%D0%B5%20%D1%81%D0%BE%D1%85%D1%80%D0%B0%D0%BD%D0%B5%D0%BD%D0%B8%D0%B5.mp4'
   },
   {
-    id: 'slot-adv-active',
-    type: 'adv',
-    isSponsored: true,
-    brandName: 'Heineken Italia',
-    title: 'Live Your Music - Heineken Sessions',
-    subtitle: 'Il ritmo esclusivo incontra l’estate. Scopri la line-up esclusiva di stasera.',
-    videoUrl: 'https://radioamble-cdn.b-cdn.net/video/From%20KlickPin%20CF%20%D0%9F%D0%B8%D0%BD%20%D0%BD%D0%B0%20%D0%B4%D0%BE%D1%81%D0%BA%D0%B5%20%D0%91%D1%8B%D1%81%D1%82%D1%80%D0%BE%D0%B5%20%D1%81%D0%BE%D1%85%D1%80%D0%B0%D0%BD%D0%B5%D0%BD%D0%B8%D0%B5.mp4',
-    expiresAt: '2028-12-31' // Active/Non-expired
-  },
-  {
     id: 'slot-promo',
     type: 'promo',
     isSponsored: false,
@@ -213,15 +201,5 @@ export const MOCK_FEATURED_SLOTS: FeaturedSlot[] = [
     title: 'Albi Scotti in-depth interview',
     subtitle: 'Riflessioni sulla cultura del clubbing italiano, aneddoti e sfide future.',
     videoUrl: 'https://radioamble-cdn.b-cdn.net/video/From%20KlickPin%20CF%20%D0%9F%D0%B8%D0%BD%20%D0%BD%D0%B0%20%D0%B4%D0%BE%D1%81%D0%BA%D0%B5%20%D0%91%D1%8B%D1%81%D1%82%D1%80%D0%BE%D0%B5%20%D1%81%D0%BE%D1%85%D1%80%D0%B0%D0%BD%D0%B5%D0%BD%D0%B8%D0%B5.mp4'
-  },
-  {
-    id: 'slot-adv-expired',
-    type: 'adv',
-    isSponsored: true,
-    brandName: 'Expired Brands',
-    title: 'Winter Selection 2025',
-    subtitle: 'Questo annuncio promozionale è scaduto e non dovrebbe avere la massima priorità.',
-    videoUrl: 'https://radioamble-cdn.b-cdn.net/video/From%20KlickPin%20CF%20%D0%9F%D0%B8%D0%BD%20%D0%BD%D0%B0%20%D0%B4%D0%BE%D1%81%D0%BA%D0%B5%20%D0%91%D1%8B%D1%81%D1%82%D1%80%D0%BE%D0%B5%20%D1%81%D0%BE%D1%85%D1%80%D0%B0%D0%BD%D0%B5%D0%BD%D0%B8%D0%B5.mp4',
-    expiresAt: '2024-12-31' // Expired
   }
 ];

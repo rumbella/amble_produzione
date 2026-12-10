@@ -5,13 +5,14 @@ import { ChevronRight, ListMusic } from 'lucide-react';
 import { DJSET_ITEMS, getDjSetSongs } from '../data/djsets';
 import { PageBackground } from '../components/PageBackground';
 import { SponsorMarquee } from '../components/SponsorMarquee';
-import { SponsorSpotModal, useSponsorSpot } from '../components/SponsorSpotModal';
+import { CampaignPlayerSponsor } from '../components/CampaignPlayerSponsor';
 import SongRowItem from '../components/SongRowItem';
 import DjSetStackSwipe from '../components/DjSetStackSwipe';
 import TracksBottomSheet from '../components/TracksBottomSheet';
 import { PlayButtonIcon } from '../components/PlayButtonIcon';
 import { usePlayer } from '../contexts/PlayerContext';
 import { useScrollMemory } from '../hooks/useScrollMemory';
+import { usePageDressing } from '../hooks/usePageDressing';
 import { ShareButton } from '../components/ShareButton';
 import { ContentNotFound } from '../components/ContentNotFound';
 import { setPath, setTrackPath } from '../lib/shareLinks';
@@ -26,8 +27,9 @@ export function SingleDjSetView() {
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const scrollRef = useScrollMemory();
 
-  const sponsor = playlist?.sponsor;
-  const { isOpen: isSpotOpen, openSpot, closeSpot } = useSponsorSpot(sponsor);
+  const { campaign, background } = usePageDressing(playlist ? `djset:${playlist.id}` : '');
+  const marqueeItems = campaign?.marquee?.items ?? [];
+  const hasMarquee = marqueeItems.length > 0;
 
   if (numericMatch) {
     return <Navigate to={setPath(numericMatch.slug)} replace />;
@@ -52,33 +54,25 @@ export function SingleDjSetView() {
     <motion.main
       className="absolute inset-0 z-30 w-full h-full min-h-full bg-[#0a0a0a] overflow-hidden"
     >
-      {/* Level 3: Scoped Full-Page Background (Neutral solid #0a0a0a on tracklist) */}
-      <PageBackground type="neutral" />
+      {/* Scoped Full-Page Background (campaign > editorial > neutral) */}
+      <PageBackground background={background} />
 
-      {/* Sponsor Marquee Bar if entity has sponsor */}
-      {sponsor && (
+      {/* Sponsor Marquee Bar if campaign has marquee items */}
+      {campaign && hasMarquee && (
         <div className="absolute top-[calc(var(--header-safe-pt)+42px)] md:top-[calc(env(safe-area-inset-top,0px)+3rem)] left-0 right-0 z-40 md:pl-[80px]">
-          <SponsorMarquee 
-            sponsor={sponsor} 
-            onOpenSpot={openSpot} 
+          <SponsorMarquee
+            items={marqueeItems}
+            sponsorName={campaign.sponsor.name}
+            link={campaign.sponsor.link}
           />
         </div>
-      )}
-
-      {/* Sponsor Video Spot Modal */}
-      {sponsor && (
-        <SponsorSpotModal 
-          sponsor={sponsor}
-          isOpen={isSpotOpen}
-          onClose={closeSpot}
-        />
       )}
 
       {/* Content Area */}
       <div 
         ref={scrollRef}
         className={`absolute inset-0 overflow-y-auto z-10 w-full h-full flex flex-col p-6 sm:p-10 ${
-          sponsor ? 'page-top-spacing-sponsored' : 'page-top-spacing'
+          hasMarquee ? 'page-top-spacing-sponsored' : 'page-top-spacing'
         } md:pl-[104px]`}
       >
         <div className="w-full max-w-[1200px] mx-auto pb-44">
@@ -134,6 +128,11 @@ export function SingleDjSetView() {
                   </button>
                   <ShareButton target={shareTarget} statId={`djset:${playlist.id}`} variant="pill" />
                 </div>
+                {campaign && (
+                  <div className="mt-5 flex justify-center md:justify-start">
+                    <CampaignPlayerSponsor sponsor={campaign.sponsor} compact />
+                  </div>
+                )}
               </div>
             </div>
           ) : null}

@@ -1,63 +1,79 @@
 import React from 'react';
-import { Play } from 'lucide-react';
-import { PageSponsor } from '../types';
+import { ExternalLink } from 'lucide-react';
+import { isSafeHttpsUrl } from '../types/sponsorships';
 
 export interface SponsorMarqueeProps {
-  sponsor: PageSponsor;
-  onOpenSpot?: () => void;
+  items: string[];
+  sponsorName?: string;
+  link?: string;
   className?: string;
 }
 
 /**
- * Scrolling text marquee for sponsored pages.
- * Displays sponsor information and triggers the sponsor spot modal on tap if enabled.
+ * Striscia scorrevole sponsor in cima alle pagine coperte da una campagna attiva.
  */
 export function SponsorMarquee({
-  sponsor,
-  onOpenSpot,
+  items,
+  sponsorName,
+  link,
   className = '',
 }: SponsorMarqueeProps) {
-  const isTappable = !!onOpenSpot;
+  const cleanItems = (items ?? []).map((s) => s.trim()).filter(Boolean);
+  if (cleanItems.length === 0) return null;
 
-  const content = (
-    <div className="flex items-center gap-6 whitespace-nowrap py-1">
+  const safeHref = isSafeHttpsUrl(link) ? link.trim() : null;
+  const joinedText = cleanItems.join('  •  ');
+
+  const segment = (
+    <div className="flex items-center gap-5 whitespace-nowrap py-1">
       <span className="text-[10px] font-space font-bold tracking-[0.2em] text-[#ff2e55] uppercase">
         SPONSOR
       </span>
       <span className="text-xs font-sans font-medium tracking-wider text-white/90">
-        {sponsor.marqueeText}
+        {joinedText}
       </span>
-      {isTappable && (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-[10px] font-space text-white tracking-widest uppercase transition-colors">
-          <Play size={10} className="fill-white" />
-          Spot
+      {safeHref && (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/10 border border-white/15 text-[10px] font-space text-white/90 tracking-widest uppercase">
+          Scopri
+          <ExternalLink size={10} />
         </span>
       )}
-      <span className="text-white/20 select-none">•</span>
+      <span className="text-white/25 select-none" aria-hidden="true">
+        •
+      </span>
     </div>
   );
 
-  return (
-    <div 
-      onClick={isTappable ? onOpenSpot : undefined}
-      className={`w-full overflow-hidden bg-black/40 backdrop-blur-md border-y border-white/10 ${
-        isTappable ? 'cursor-pointer hover:bg-black/60 transition-colors' : ''
-      } ${className}`}
-      role={isTappable ? 'button' : undefined}
-      tabIndex={isTappable ? 0 : undefined}
-      aria-label={isTappable ? `Sponsor ${sponsor.sponsorName}: tocca per guardare lo spot` : undefined}
-    >
-      <div className="w-full flex overflow-x-hidden">
-        {/* Continuous Marquee Animation */}
-        <div className="animate-marquee shrink-0 gap-6 items-center">
-          {content}
-          {content}
-          {content}
-          {content}
-        </div>
+  const inner = (
+    <div className="w-full flex overflow-x-hidden">
+      <div className="animate-marquee shrink-0 gap-5 items-center">
+        {segment}
+        {segment}
+        {segment}
+        {segment}
       </div>
     </div>
   );
+
+  const baseCls = `block w-full overflow-hidden bg-black/45 backdrop-blur-md border-y border-white/10 ${
+    safeHref ? 'cursor-pointer hover:bg-black/65 transition-colors' : ''
+  } ${className}`;
+
+  if (safeHref) {
+    return (
+      <a
+        href={safeHref}
+        target="_blank"
+        rel="noopener noreferrer sponsored"
+        className={baseCls}
+        aria-label={sponsorName ? `Visita sponsor ${sponsorName}` : 'Visita sito sponsor'}
+      >
+        {inner}
+      </a>
+    );
+  }
+
+  return <div className={baseCls}>{inner}</div>;
 }
 
 export default SponsorMarquee;
