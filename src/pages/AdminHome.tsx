@@ -10,6 +10,11 @@ import { AdminSponsorships } from '../components/admin/AdminSponsorships';
 import { FALLBACK_CONFIG, fetchHomepageConfig } from '../hooks/useHomepageConfig';
 import {
   CDN_BASE,
+  cleanMediaInputUrl,
+  formatAllowedBasesHint,
+  isAllowedMediaUrl,
+} from '../lib/storage';
+import {
   DEFAULT_SPONSOR,
   detectMediaType,
   HomeSponsor,
@@ -28,10 +33,7 @@ const PW_KEY = 'ra_admin_pw';
 
 const newId = () => Math.random().toString(36).slice(2, 10);
 
-function cleanUrl(raw: string) {
-  // Bunny accetta spazi codificati: li sistemiamo noi se si incolla un link "grezzo"
-  return raw.trim().replace(/ /g, '%20');
-}
+const cleanUrl = cleanMediaInputUrl;
 
 function readPw() {
   try {
@@ -128,7 +130,8 @@ function ItemFields({
   showDuration?: boolean;
 }) {
   const set = (patch: Partial<HomeMediaItem>) => onChange({ ...item, ...patch });
-  const wrongBase = item.url && !item.url.startsWith(CDN_BASE + '/');
+  const wrongBase = Boolean(item.url && !isAllowedMediaUrl(item.url));
+  const wrongPoster = Boolean(item.poster && !isAllowedMediaUrl(item.poster));
 
   return (
     <div className="flex gap-3 items-start">
@@ -143,7 +146,9 @@ function ItemFields({
             set(fixedType ? { url } : { url, type: url ? detectMediaType(url) : item.type });
           }}
         />
-        {wrongBase && <p className="text-amber-400 text-xs">Il link deve essere di Bunny ({CDN_BASE}/…)</p>}
+        {wrongBase && (
+          <p className="text-amber-400 text-xs">Il link deve iniziare con {formatAllowedBasesHint()}</p>
+        )}
 
         <div className="flex flex-wrap gap-2 items-center">
           {!fixedType && (
@@ -173,12 +178,19 @@ function ItemFields({
         </div>
 
         {item.type === 'video' && (
-          <input
-            className={inputCls}
-            value={item.poster ?? ''}
-            placeholder="Poster (immagine Bunny) — consigliato per mobile"
-            onChange={(e) => set({ poster: cleanUrl(e.target.value) || undefined })}
-          />
+          <>
+            <input
+              className={inputCls}
+              value={item.poster ?? ''}
+              placeholder="Poster (immagine CDN) — consigliato per mobile"
+              onChange={(e) => set({ poster: cleanUrl(e.target.value) || undefined })}
+            />
+            {wrongPoster && (
+              <p className="text-amber-400 text-xs">
+                Anche il poster deve iniziare con {formatAllowedBasesHint()}
+              </p>
+            )}
+          </>
         )}
       </div>
     </div>
@@ -189,7 +201,7 @@ function ItemFields({
 
 function SponsorFields({ sponsor, onChange }: { sponsor: HomeSponsor; onChange: (s: HomeSponsor) => void }) {
   const set = (patch: Partial<HomeSponsor>) => onChange({ ...sponsor, ...patch });
-  const wrongLogo = sponsor.logoUrl && !sponsor.logoUrl.startsWith(CDN_BASE + '/');
+  const wrongLogo = Boolean(sponsor.logoUrl && !isAllowedMediaUrl(sponsor.logoUrl));
   const wrongLink = sponsor.link && !/^https:\/\//.test(sponsor.link);
 
   return (
@@ -215,7 +227,9 @@ function SponsorFields({ sponsor, onChange }: { sponsor: HomeSponsor; onChange: 
                 placeholder={`${CDN_BASE}/sponsor/logo.png`}
                 onChange={(e) => set({ logoUrl: cleanUrl(e.target.value) })}
               />
-              {wrongLogo && <p className="text-amber-400 text-xs">Il logo deve essere un link Bunny ({CDN_BASE}/…)</p>}
+              {wrongLogo && (
+                <p className="text-amber-400 text-xs">Il logo deve iniziare con {formatAllowedBasesHint()}</p>
+              )}
               <p className="text-xs text-white/40">Meglio PNG o SVG con sfondo trasparente e logo chiaro: il player è scuro.</p>
             </div>
           </div>

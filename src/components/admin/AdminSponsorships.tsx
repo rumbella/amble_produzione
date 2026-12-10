@@ -17,7 +17,13 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { CDN_BASE, detectMediaType } from '../../types/homepage';
+import {
+  CDN_BASE,
+  cleanMediaInputUrl,
+  formatAllowedBasesHint,
+  isAllowedMediaUrl,
+} from '../../lib/storage';
+import { detectMediaType } from '../../types/homepage';
 import {
   Background,
   BackgroundItem,
@@ -27,7 +33,6 @@ import {
   getCampaignStatus,
   hasBackgroundMedia,
   INITIAL_SPONSORSHIPS_CONFIG,
-  isBunnyMediaUrl,
   isSafeHttpsUrl,
   PageBackground as EditorialBackground,
   resolvePageDressing,
@@ -56,9 +61,7 @@ const inputCls =
 
 const newId = (prefix: string) => `${prefix}-${Math.random().toString(36).slice(2, 9)}`;
 
-function cleanUrl(raw: string) {
-  return raw.trim().replace(/ /g, '%20');
-}
+const cleanUrl = cleanMediaInputUrl;
 
 async function saveSponsorshipsApi(password: string, config: SponsorshipsConfig) {
   const res = await fetch('/api/sponsorships', {
@@ -252,15 +255,15 @@ function BackgroundEditor({
                 })
               }
             />
-            {singleItem.url && !isBunnyMediaUrl(singleItem.url) && (
-              <p className="text-amber-400 text-xs">Il link deve iniziare con {CDN_BASE}/</p>
+            {singleItem.url && !isAllowedMediaUrl(singleItem.url) && (
+              <p className="text-amber-400 text-xs">Il link deve iniziare con {formatAllowedBasesHint()}</p>
             )}
             {value.mode === 'video' && (
               <>
                 <input
                   className={inputCls}
                   value={singleItem.poster ?? ''}
-                  placeholder="Poster immagine Bunny (consigliato per mobile)"
+                  placeholder="Poster immagine CDN (consigliato per mobile)"
                   onChange={(e) =>
                     updateSingle({
                       ...singleItem,
@@ -269,8 +272,10 @@ function BackgroundEditor({
                     })
                   }
                 />
-                {singleItem.poster && !isBunnyMediaUrl(singleItem.poster) && (
-                  <p className="text-amber-400 text-xs">Anche il poster deve essere un link Bunny.</p>
+                {singleItem.poster && !isAllowedMediaUrl(singleItem.poster) && (
+                  <p className="text-amber-400 text-xs">
+                    Anche il poster deve iniziare con {formatAllowedBasesHint()}
+                  </p>
                 )}
               </>
             )}
@@ -341,8 +346,10 @@ function BackgroundEditor({
                           updateSlide(idx, { ...it, url, type: url ? detectMediaType(url) : it.type });
                         }}
                       />
-                      {it.url && !isBunnyMediaUrl(it.url) && (
-                        <p className="text-amber-400 text-[11px]">Link deve essere su {CDN_BASE}/</p>
+                      {it.url && !isAllowedMediaUrl(it.url) && (
+                        <p className="text-amber-400 text-[11px]">
+                          Il link deve iniziare con {formatAllowedBasesHint()}
+                        </p>
                       )}
                       <div className="flex flex-wrap gap-2 items-center">
                         <select
@@ -357,11 +364,16 @@ function BackgroundEditor({
                           <input
                             className="flex-1 min-w-[160px] rounded-md bg-white/5 border border-white/15 px-2.5 py-1 text-xs text-white placeholder:text-white/30"
                             value={it.poster ?? ''}
-                            placeholder="Poster Bunny (opzionale)"
+                            placeholder="Poster CDN (opzionale)"
                             onChange={(e) => updateSlide(idx, { ...it, poster: cleanUrl(e.target.value) || undefined })}
                           />
                         )}
                       </div>
+                      {it.type === 'video' && it.poster && !isAllowedMediaUrl(it.poster) && (
+                        <p className="text-amber-400 text-[11px]">
+                          Anche il poster deve iniziare con {formatAllowedBasesHint()}
+                        </p>
+                      )}
                     </div>
                   </div>
                 </li>
@@ -1236,7 +1248,7 @@ export function AdminSponsorships({
                     <input
                       className={inputCls}
                       value={editingCampaign.sponsor.logoUrl ?? ''}
-                      placeholder={`Logo Bunny facoltativo (${CDN_BASE}/sponsor/logo.png)`}
+                      placeholder={`Logo CDN facoltativo (${CDN_BASE}/sponsor/logo.png)`}
                       onChange={(e) =>
                         setEditingCampaign({
                           ...editingCampaign,
@@ -1247,8 +1259,10 @@ export function AdminSponsorships({
                         })
                       }
                     />
-                    {editingCampaign.sponsor.logoUrl && !isBunnyMediaUrl(editingCampaign.sponsor.logoUrl) && (
-                      <p className="text-amber-400 text-xs">Il logo deve essere un link Bunny ({CDN_BASE}/…)</p>
+                    {editingCampaign.sponsor.logoUrl && !isAllowedMediaUrl(editingCampaign.sponsor.logoUrl) && (
+                      <p className="text-amber-400 text-xs">
+                        Il logo deve iniziare con {formatAllowedBasesHint()}
+                      </p>
                     )}
                   </div>
                 </div>

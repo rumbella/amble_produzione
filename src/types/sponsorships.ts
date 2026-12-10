@@ -1,6 +1,9 @@
 // Configurazione sponsorizzazioni e sfondi editoriali, salvata su Bunny in /config/sponsorships.json
 
-import { CDN_BASE, HomeMediaItem, HomepageConfig } from './homepage';
+import { HomeMediaItem, HomepageConfig } from './homepage';
+import { CDN_ALLOWED_BASES, isAllowedMediaUrl, SPONSORSHIPS_CONFIG_URL } from '../lib/storage';
+
+export { SPONSORSHIPS_CONFIG_URL };
 
 export type BackgroundMode = 'video' | 'image' | 'slideshow';
 
@@ -57,8 +60,6 @@ export interface SponsorshipsConfig {
   backgrounds: PageBackground[];
 }
 
-export const SPONSORSHIPS_CONFIG_URL = `${CDN_BASE}/config/sponsorships.json`;
-
 export const EMPTY_SPONSORSHIPS_CONFIG: SponsorshipsConfig = {
   version: 1,
   updatedAt: '',
@@ -84,22 +85,12 @@ export function isSafeHttpsUrl(url?: string): url is string {
   }
 }
 
-export function isBunnyMediaUrl(url?: string, cdnBase: string = CDN_BASE): url is string {
-  if (typeof url !== 'string') return false;
-  const trimmed = url.trim();
-  if (!trimmed || /\s/.test(trimmed)) return false;
-  try {
-    const base = new URL(cdnBase);
-    const parsed = new URL(trimmed);
-    return (
-      parsed.protocol === 'https:' &&
-      parsed.origin === base.origin &&
-      parsed.pathname.length > 1 &&
-      !parsed.pathname.includes('..')
-    );
-  } catch {
-    return false;
-  }
+export function isBunnyMediaUrl(
+  url?: string,
+  allowedBases: readonly string[] | string = CDN_ALLOWED_BASES,
+): url is string {
+  const list = typeof allowedBases === 'string' ? [allowedBases] : allowedBases;
+  return isAllowedMediaUrl(url, list);
 }
 
 export function hasBackgroundMedia(bg?: Background | null): bg is Background {

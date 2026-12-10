@@ -1,8 +1,17 @@
-// Salva la configurazione delle sponsorizzazioni e degli sfondi editoriali su Bunny Storage.
+// Salva la configurazione delle sponsorizzazioni e degli sfondi editoriali sullo storage remoto.
 // Su Netlify la usa netlify/functions/sponsorships.mts; su Vercel funziona da sola come /api/sponsorships.
-// Le credenziali Bunny e la password admin restano solo qui sul server.
+// Le credenziali di storage e la password admin restano solo qui sul server (api/_storage.ts).
 
 import { createHash, timingSafeEqual } from 'node:crypto';
+import {
+  backupJson,
+  formatAllowedBasesHint,
+  getAllowedCdnBases,
+  isAllowedMediaUrl,
+  isStorageConfigured,
+  purgePath,
+  uploadJson,
+} from './_storage';
 
 const CONFIG_PATH = 'config/sponsorships.json';
 const MAX_CAMPAIGNS = 50;
@@ -23,23 +32,6 @@ function sameSecret(a: string, b: string) {
   const ha = createHash('sha256').update(a).digest();
   const hb = createHash('sha256').update(b).digest();
   return timingSafeEqual(ha, hb);
-}
-
-function isBunnyUrl(value: unknown, cdnOrigin: string): value is string {
-  if (typeof value !== 'string') return false;
-  const trimmed = value.trim();
-  if (!trimmed || trimmed.length > 500 || /\s/.test(trimmed)) return false;
-  try {
-    const parsed = new URL(trimmed);
-    return (
-      parsed.protocol === 'https:' &&
-      parsed.origin === cdnOrigin &&
-      parsed.pathname.length > 1 &&
-      !parsed.pathname.includes('..')
-    );
-  } catch {
-    return false;
-  }
 }
 
 function isHttpsUrl(value: unknown): value is string {
@@ -87,7 +79,7 @@ function cleanTargets(raw: unknown, label: string): string[] {
   return out;
 }
 
-function cleanBackground(raw: unknown, label: string, cdnOrigin: string, cdnBase: string) {
+function cleanBackground(raw: unknown, label: string, allowedBases: readonly string[], basesHint: string) {
   if (!raw || typeof raw !== 'object') {
     throw new Error(`${label}: sfondo mancante`);
   }
@@ -110,8 +102,8 @@ function cleanBackground(raw: unknown, label: string, cdnOrigin: string, cdnBase
       throw new Error(`${label}: media #${idx + 1} non valido`);
     }
     const it = entry as Record<string, unknown>;
-    if (!isBunnyUrl(it.url, cdnOrigin)) {
-      throw new Error(`${label}: il media #${idx + 1} deve essere un link Bunny (${cdnBase}/…)`);
+    if (!isAllowedMediaUrl(it.url, allowedBases)) {
+      throw new Error(`${label}: il media #${idx + 1} deve usare un link media ammesso (${basesHint})`);
     }
     const type = it.type;
     if (type !== 'image' && type !== 'video') {
@@ -126,8 +118,8 @@ function cleanBackground(raw: unknown, label: string, cdnOrigin: string, cdnBase
 
     let poster: string | undefined;
     if (it.poster !== undefined && it.poster !== null && it.poster !== '') {
-      if (!isBunnyUrl(it.poster, cdnOrigin)) {
-        throw new Error(`${label}: il poster del media #${idx + 1} deve essere un link Bunny`);
+      if (!isAllowedMediaUrl(it.poster, allowedBases)) {
+        throw new Error(`${label}: il poster del media #${idx + 1} deve usare un link media ammesso (${basesHint})`);
       }
       poster = it.poster.trim();
     }
@@ -190,10 +182,10 @@ function cleanId(raw: unknown, fallbackPrefix: string, idx: number, seen: Set<st
   return id;
 }
 
-function cleanSponsorshipsConfig(input: unknown, cdnBase: string) {
+function cleanSponsorshipsConfig(input: unknown, allowedBases: readonly string[]) {
   if (!input || typeof input !== 'object') throw new Error('Dati mancanti');
   const raw = input as Record<string, unknown>;
-  const cdnOrigin = new URL(cdnBase).origin;
+  const basesHint = formatAllowedBasesHint(allowedBases);
 
   const rawCampaigns = Array.isArray(raw.campaigns) ? raw.campaigns : [];
   if (rawCampaigns.length > MAX_CAMPAIGNS) {
@@ -232,8 +224,8 @@ function cleanSponsorshipsConfig(input: unknown, cdnBase: string) {
 
     let logoUrl: string | undefined;
     if (sp.logoUrl !== undefined && sp.logoUrl !== null && sp.logoUrl !== '') {
-      if (!isBunnyUrl(sp.logoUrl, cdnOrigin)) {
-        throw new Error(`${label}: il logo sponsor deve essere un link Bunny (${cdnBase}/…)`);
+      if (!isAllowedMediaUrl(sp.logoUrl, allowedBases)) {
+        throw new Error(`${label}: il logo sponsor deve usare un link media ammesso (${basesHint})`);
       }
       logoUrl = sp.logoUrl.trim();
     }
@@ -252,7 +244,7 @@ function cleanSponsorshipsConfig(input: unknown, cdnBase: string) {
     if (c.background !== undefined && c.background !== null) {
       const maybeItems = (c.background as Record<string, unknown>).items;
       if (Array.isArray(maybeItems) && maybeItems.length > 0) {
-        background = cleanBackground(c.background, label, cdnOrigin, cdnBase);
+        background = cleanBackground(c.background, label, allowedBases, basesHint);
       }
     }
 
@@ -320,7 +312,7 @@ function cleanSponsorshipsConfig(input: unknown, cdnBase: string) {
     if (name.length > 120) throw new Error(`${label}: il nome supera i 120 caratteri`);
 
     const targets = cleanTargets(b.targets, label);
-    const background = cleanBackground(b.background, label, cdnOrigin, cdnBase);
+    const background = cleanBackground(b.background, label, allowedBases, basesHint);
     const updatedAt = cleanIsoDate(b.updatedAt, `${label} (updatedAt)`) ?? nowIso;
 
     return {
@@ -341,35 +333,11 @@ function cleanSponsorshipsConfig(input: unknown, cdnBase: string) {
   };
 }
 
-async function putFile(path: string, body: string) {
-  const host = process.env.BUNNY_STORAGE_HOST || 'storage.bunnycdn.com';
-  const zone = process.env.BUNNY_STORAGE_ZONE!;
-  const res = await fetch(`https://${host}/${zone}/${path}`, {
-    method: 'PUT',
-    headers: {
-      AccessKey: process.env.BUNNY_STORAGE_KEY!,
-      'Content-Type': 'application/json',
-    },
-    body,
-  });
-  if (!res.ok) throw new Error(`Bunny Storage ha risposto ${res.status}`);
-}
-
-async function purge(url: string) {
-  const key = process.env.BUNNY_API_KEY;
-  if (!key) return false;
-  const res = await fetch(`https://api.bunny.net/purge?url=${encodeURIComponent(url)}&async=false`, {
-    method: 'POST',
-    headers: { AccessKey: key },
-  });
-  return res.ok;
-}
-
 export async function POST(request: Request): Promise<Response> {
   if (request.method !== 'POST') return json(405, { error: 'Usa POST' });
 
-  const { ADMIN_PASSWORD, BUNNY_STORAGE_ZONE, BUNNY_STORAGE_KEY } = process.env;
-  if (!ADMIN_PASSWORD || !BUNNY_STORAGE_ZONE || !BUNNY_STORAGE_KEY) {
+  const { ADMIN_PASSWORD } = process.env;
+  if (!ADMIN_PASSWORD || !isStorageConfigured()) {
     return json(500, { error: 'Variabili d’ambiente mancanti sul server' });
   }
 
@@ -389,25 +357,24 @@ export async function POST(request: Request): Promise<Response> {
     return json(200, { ok: true });
   }
 
-  const cdnBase = (process.env.BUNNY_CDN_BASE || 'https://radioamble-cdn.b-cdn.net').replace(/\/$/, '');
+  const allowedBases = getAllowedCdnBases();
 
   let config;
   try {
-    config = cleanSponsorshipsConfig(body, cdnBase);
+    config = cleanSponsorshipsConfig(body, allowedBases);
   } catch (e) {
     return json(400, { error: (e as Error).message });
   }
 
   const text = JSON.stringify(config, null, 2);
   try {
-    const stamp = config.updatedAt.replace(/[:.]/g, '-');
-    await putFile(`config/backup/sponsorships-${stamp}.json`, text);
-    await putFile(CONFIG_PATH, text);
+    await backupJson('sponsorships', text, config.updatedAt);
+    await uploadJson(CONFIG_PATH, text);
   } catch (e) {
     return json(502, { error: (e as Error).message });
   }
 
-  const purged = await purge(`${cdnBase}/${CONFIG_PATH}`).catch(() => false);
+  const purged = await purgePath(CONFIG_PATH).catch(() => false);
 
   return json(200, { ok: true, purged, config });
 }

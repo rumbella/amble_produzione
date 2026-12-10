@@ -1,16 +1,26 @@
-// Salva la configurazione della homepage (sfondo + sponsor del player) su Bunny Storage.
+// Salva la configurazione della homepage (sfondo + sponsor del player) sullo storage remoto.
 // Su Netlify la usa netlify/functions/homepage.mts; su Vercel funziona da sola come /api/homepage.
-// La chiave di Bunny resta qui sul server, mai nel browser.
+// Le credenziali di storage restano solo sul server (api/_storage.ts), mai nel browser.
 //
-// Variabili d'ambiente (Netlify: Site configuration > Environment variables · Vercel: Settings > Environment Variables):
+// Variabili d'ambiente (Netlify / Vercel):
 //   ADMIN_PASSWORD        password per entrare in /admin
 //   BUNNY_STORAGE_ZONE    nome della storage zone (es. radioamble)
-//   BUNNY_STORAGE_KEY     password della storage zone (Storage > FTP & API Access)
-//   BUNNY_STORAGE_HOST    opzionale, default storage.bunnycdn.com (cambia se la zona non è in Europa)
-//   BUNNY_API_KEY         API key dell'account (Account settings > API) per svuotare la cache
-//   BUNNY_CDN_BASE        opzionale, default https://radioamble-cdn.b-cdn.net
+//   BUNNY_STORAGE_KEY     password della storage zone
+//   BUNNY_STORAGE_HOST    opzionale, default storage.bunnycdn.com
+//   BUNNY_API_KEY         API key account per svuotare la cache (opzionale)
+//   BUNNY_CDN_BASE        base degli URL per i nuovi file e purge
+//   CDN_ALLOWED_BASES     elenco separato da virgole delle basi URL media ammesse
 
 import { createHash, timingSafeEqual } from 'node:crypto';
+import {
+  backupJson,
+  formatAllowedBasesHint,
+  getAllowedCdnBases,
+  isAllowedMediaUrl,
+  isStorageConfigured,
+  purgePath,
+  uploadJson,
+} from './_storage';
 
 const CONFIG_PATH = 'config/homepage.json';
 
@@ -38,22 +48,23 @@ function sameSecret(a: string, b: string) {
   return timingSafeEqual(ha, hb);
 }
 
-function cleanConfig(input: unknown, cdnBase: string) {
+function cleanConfig(input: unknown, allowedBases: readonly string[]) {
   if (!input || typeof input !== 'object') throw new Error('Dati mancanti');
   const raw = input as Record<string, unknown>;
 
   const mode = raw.mode as Mode;
   if (!['image', 'video', 'slideshow'].includes(mode)) throw new Error('Modalità non valida');
 
-  const isBunny = (u: unknown): u is string => typeof u === 'string' && u.startsWith(cdnBase + '/');
+  const basesHint = formatAllowedBasesHint(allowedBases);
+  const isMedia = (u: unknown): u is string => isAllowedMediaUrl(u, allowedBases);
 
   const cleanItem = (r: unknown, label: string, forcedType?: MediaType): Item => {
     const it = (r ?? {}) as Record<string, unknown>;
-    if (!isBunny(it.url)) throw new Error(`${label}: il link deve iniziare con ${cdnBase}/`);
+    if (!isMedia(it.url)) throw new Error(`${label}: il link deve iniziare con ${basesHint}`);
     const type = forcedType ?? it.type;
     if (type !== 'image' && type !== 'video') throw new Error(`${label}: tipo non valido`);
-    if (it.poster !== undefined && it.poster !== '' && !isBunny(it.poster))
-      throw new Error(`${label}: anche il poster deve essere un link Bunny`);
+    if (it.poster !== undefined && it.poster !== '' && !isMedia(it.poster))
+      throw new Error(`${label}: anche il poster deve usare un dominio media ammesso (${basesHint})`);
     const duration =
       it.duration === undefined || it.duration === null || it.duration === '' ? undefined : Number(it.duration);
     if (duration !== undefined && (!Number.isFinite(duration) || duration < 2 || duration > 600))
@@ -61,8 +72,8 @@ function cleanConfig(input: unknown, cdnBase: string) {
     return {
       id: typeof it.id === 'string' && it.id ? it.id.slice(0, 40) : `item-${Date.now()}`,
       type,
-      url: it.url,
-      ...(it.poster ? { poster: it.poster as string } : {}),
+      url: it.url.trim(),
+      ...(it.poster ? { poster: (it.poster as string).trim() } : {}),
       ...(duration !== undefined ? { duration } : {}),
     };
   };
@@ -83,8 +94,10 @@ function cleanConfig(input: unknown, cdnBase: string) {
   if (raw.sponsor && typeof raw.sponsor === 'object') {
     const sp = raw.sponsor as Record<string, unknown>;
     const enabled = sp.enabled !== false;
-    const logoUrl = typeof sp.logoUrl === 'string' ? sp.logoUrl : '';
-    if (enabled && !isBunny(logoUrl)) throw new Error(`Sponsor: il logo deve essere un link Bunny (${cdnBase}/…)`);
+    const logoUrl = typeof sp.logoUrl === 'string' ? sp.logoUrl.trim() : '';
+    if ((enabled || logoUrl) && !isMedia(logoUrl)) {
+      throw new Error(`Sponsor: il logo deve usare un link media ammesso (${basesHint})`);
+    }
     const link = typeof sp.link === 'string' && sp.link.trim() ? sp.link.trim() : undefined;
     if (link && !/^https:\/\/[^\s]+$/.test(link)) throw new Error('Sponsor: il link deve iniziare con https://');
     const scale = Number(sp.scale ?? 1);
@@ -204,35 +217,11 @@ function cleanConfig(input: unknown, cdnBase: string) {
   };
 }
 
-async function putFile(path: string, body: string) {
-  const host = process.env.BUNNY_STORAGE_HOST || 'storage.bunnycdn.com';
-  const zone = process.env.BUNNY_STORAGE_ZONE!;
-  const res = await fetch(`https://${host}/${zone}/${path}`, {
-    method: 'PUT',
-    headers: {
-      AccessKey: process.env.BUNNY_STORAGE_KEY!,
-      'Content-Type': 'application/json',
-    },
-    body,
-  });
-  if (!res.ok) throw new Error(`Bunny Storage ha risposto ${res.status}`);
-}
-
-async function purge(url: string) {
-  const key = process.env.BUNNY_API_KEY;
-  if (!key) return false;
-  const res = await fetch(`https://api.bunny.net/purge?url=${encodeURIComponent(url)}&async=false`, {
-    method: 'POST',
-    headers: { AccessKey: key },
-  });
-  return res.ok;
-}
-
 export async function POST(request: Request): Promise<Response> {
   if (request.method !== 'POST') return json(405, { error: 'Usa POST' });
 
-  const { ADMIN_PASSWORD, BUNNY_STORAGE_ZONE, BUNNY_STORAGE_KEY } = process.env;
-  if (!ADMIN_PASSWORD || !BUNNY_STORAGE_ZONE || !BUNNY_STORAGE_KEY) {
+  const { ADMIN_PASSWORD } = process.env;
+  if (!ADMIN_PASSWORD || !isStorageConfigured()) {
     return json(500, { error: 'Variabili d’ambiente mancanti sul server' });
   }
 
@@ -253,11 +242,11 @@ export async function POST(request: Request): Promise<Response> {
     return json(200, { ok: true });
   }
 
-  const cdnBase = (process.env.BUNNY_CDN_BASE || 'https://radioamble-cdn.b-cdn.net').replace(/\/$/, '');
+  const allowedBases = getAllowedCdnBases();
 
   let config;
   try {
-    config = cleanConfig(body, cdnBase);
+    config = cleanConfig(body, allowedBases);
   } catch (e) {
     return json(400, { error: (e as Error).message });
   }
@@ -265,14 +254,13 @@ export async function POST(request: Request): Promise<Response> {
   const text = JSON.stringify(config, null, 2);
   try {
     // Copia di sicurezza datata, poi il file pubblico
-    const stamp = config.updatedAt.replace(/[:.]/g, '-');
-    await putFile(`config/backup/homepage-${stamp}.json`, text);
-    await putFile(CONFIG_PATH, text);
+    await backupJson('homepage', text, config.updatedAt);
+    await uploadJson(CONFIG_PATH, text);
   } catch (e) {
     return json(502, { error: (e as Error).message });
   }
 
-  const purged = await purge(`${cdnBase}/${CONFIG_PATH}`).catch(() => false);
+  const purged = await purgePath(CONFIG_PATH).catch(() => false);
 
   return json(200, { ok: true, purged, config });
 }

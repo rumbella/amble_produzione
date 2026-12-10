@@ -135,8 +135,7 @@ export function resolveTicker(ticker?: Partial<HomeTicker> | null): HomeTicker {
   };
 }
 
-export const CDN_BASE = 'https://radioamble-cdn.b-cdn.net';
-export const HOMEPAGE_CONFIG_URL = `${CDN_BASE}/config/homepage.json`;
+export { CDN_BASE, HOMEPAGE_CONFIG_URL } from '../lib/storage';
 
 export function detectMediaType(url: string): HomeMediaType {
   return /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(url) ? 'video' : 'image';
