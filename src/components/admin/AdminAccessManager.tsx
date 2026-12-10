@@ -55,7 +55,7 @@ export function AdminAccessManager({ currentUser, currentAdmin }: AdminAccessMan
   // Stato form nuovo invito
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteName, setInviteName] = useState('');
-  const [invitePerms, setInvitePerms] = useState<AdminPermission[]>(['home']);
+  const [invitePerms, setInvitePerms] = useState<AdminPermission[]>([...ADMIN_PERMISSIONS]);
 
   // Stato modifica inline di un editor
   const [editingUid, setEditingUid] = useState<string | null>(null);
@@ -113,6 +113,12 @@ export function AdminAccessManager({ currentUser, currentAdmin }: AdminAccessMan
   const togglePerm = (list: AdminPermission[], perm: AdminPermission): AdminPermission[] =>
     list.includes(perm) ? list.filter((p) => p !== perm) : [...list, perm];
 
+  const hasAllPerms = (list: AdminPermission[]): boolean =>
+    ADMIN_PERMISSIONS.every((p) => list.includes(p));
+
+  const toggleAllPerms = (list: AdminPermission[]): AdminPermission[] =>
+    hasAllPerms(list) ? [] : [...ADMIN_PERMISSIONS];
+
   /* ---------- Invita gestore ---------- */
 
   const handleInviteSubmit = async (e: React.FormEvent) => {
@@ -154,7 +160,7 @@ export function AdminAccessManager({ currentUser, currentAdmin }: AdminAccessMan
 
       setInviteEmail('');
       setInviteName('');
-      setInvitePerms(['home']);
+      setInvitePerms([...ADMIN_PERMISSIONS]);
       setNotice({
         kind: 'ok',
         text: `Invito salvato per ${normalizedEmail}. Al primo accesso con Google su /admin l’account verrà attivato automaticamente.`,
@@ -455,6 +461,26 @@ export function AdminAccessManager({ currentUser, currentAdmin }: AdminAccessMan
 
                       <div>
                         <p className="text-xs text-white/60 mb-1.5">Permessi sezioni</p>
+                        <div className="mb-2">
+                          <button
+                            type="button"
+                            onClick={() => setEditPerms((prev) => toggleAllPerms(prev))}
+                            className={`flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs transition cursor-pointer ${
+                              hasAllPerms(editPerms)
+                                ? 'border-white bg-white/15 text-white font-semibold'
+                                : 'border-white/15 bg-white/[0.02] text-white/75 hover:border-white/35'
+                            }`}
+                          >
+                            <span
+                              className={`w-3.5 h-3.5 rounded border flex items-center justify-center ${
+                                hasAllPerms(editPerms) ? 'bg-white border-white text-black' : 'border-white/30'
+                              }`}
+                            >
+                              {hasAllPerms(editPerms) && <Check size={10} strokeWidth={3} />}
+                            </span>
+                            Tutti i permessi
+                          </button>
+                        </div>
                         <div className="flex flex-wrap gap-2">
                           {ADMIN_PERMISSIONS.map((perm) => {
                             const checked = editPerms.includes(perm);
@@ -568,6 +594,26 @@ export function AdminAccessManager({ currentUser, currentAdmin }: AdminAccessMan
 
           <div>
             <p className="text-xs text-white/60 mb-1.5">Permessi assegnati</p>
+            <div className="mb-2">
+              <button
+                type="button"
+                onClick={() => setInvitePerms((prev) => toggleAllPerms(prev))}
+                className={`flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs transition cursor-pointer ${
+                  hasAllPerms(invitePerms)
+                    ? 'border-white bg-white/15 text-white font-semibold'
+                    : 'border-white/15 bg-white/[0.02] text-white/75 hover:border-white/35'
+                }`}
+              >
+                <span
+                  className={`w-3.5 h-3.5 rounded border flex items-center justify-center ${
+                    hasAllPerms(invitePerms) ? 'bg-white border-white text-black' : 'border-white/30'
+                  }`}
+                >
+                  {hasAllPerms(invitePerms) && <Check size={10} strokeWidth={3} />}
+                </span>
+                Tutti i permessi
+              </button>
+            </div>
             <div className="flex flex-wrap gap-2">
               {ADMIN_PERMISSIONS.map((perm) => {
                 const checked = invitePerms.includes(perm);
