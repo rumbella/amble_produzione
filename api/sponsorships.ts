@@ -1,8 +1,9 @@
 // Salva la configurazione delle sponsorizzazioni e degli sfondi editoriali sullo storage remoto.
 // Su Netlify la usa netlify/functions/sponsorships.mts; su Vercel funziona da sola come /api/sponsorships.
-// Le credenziali di storage e la password admin restano solo qui sul server (api/_storage.ts).
+// Le credenziali di storage restano solo sul server (api/_storage.ts); l'accesso richiede un ID token
+// Firebase verificato (api/_auth.ts) con permesso "sponsorships" (o ruolo "super").
 
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { verifyAdminRequest, writeServerAuditLog } from './_auth';
 import {
   backupJson,
   formatAllowedBasesHint,
@@ -26,12 +27,6 @@ function json(status: number, body: unknown) {
     status,
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
   });
-}
-
-function sameSecret(a: string, b: string) {
-  const ha = createHash('sha256').update(a).digest();
-  const hb = createHash('sha256').update(b).digest();
-  return timingSafeEqual(ha, hb);
 }
 
 function isHttpsUrl(value: unknown): value is string {
@@ -336,14 +331,9 @@ function cleanSponsorshipsConfig(input: unknown, allowedBases: readonly string[]
 export async function POST(request: Request): Promise<Response> {
   if (request.method !== 'POST') return json(405, { error: 'Usa POST' });
 
-  const { ADMIN_PASSWORD } = process.env;
-  if (!ADMIN_PASSWORD || !isStorageConfigured()) {
-    return json(500, { error: 'Variabili d’ambiente mancanti sul server' });
-  }
-
-  const password = request.headers.get('x-admin-password') || '';
-  if (!sameSecret(password, ADMIN_PASSWORD)) {
-    return json(401, { error: 'Password errata' });
+  const auth = await verifyAdminRequest(request, 'sponsorships');
+  if ('error' in auth) {
+    return json(auth.status, { error: auth.error });
   }
 
   let body: unknown;
@@ -353,8 +343,13 @@ export async function POST(request: Request): Promise<Response> {
     return json(400, { error: 'JSON non leggibile' });
   }
 
+  // Richiesta di verifica token + permesso "sponsorships"
   if (body && typeof body === 'object' && (body as { check?: boolean }).check === true) {
-    return json(200, { ok: true });
+    return json(200, { ok: true, role: auth.admin.role, permissions: auth.admin.permissions });
+  }
+
+  if (!isStorageConfigured()) {
+    return json(500, { error: 'Variabili storage mancanti sul server' });
   }
 
   const allowedBases = getAllowedCdnBases();
@@ -375,6 +370,12 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const purged = await purgePath(CONFIG_PATH).catch(() => false);
+
+  await writeServerAuditLog(auth.admin, {
+    section: 'sponsorships',
+    action: 'salvate sponsorizzazioni e sfondi',
+    detail: `${config.campaigns.length} campagne, ${config.backgrounds.length} sfondi`,
+  });
 
   return json(200, { ok: true, purged, config });
 }

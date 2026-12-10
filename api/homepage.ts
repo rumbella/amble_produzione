@@ -1,9 +1,11 @@
-// Salva la configurazione della homepage (sfondo + sponsor del player) sullo storage remoto.
+// Salva la configurazione della homepage (sfondo + sponsor del player + striscia) sullo storage remoto.
 // Su Netlify la usa netlify/functions/homepage.mts; su Vercel funziona da sola come /api/homepage.
-// Le credenziali di storage restano solo sul server (api/_storage.ts), mai nel browser.
+// Le credenziali di storage restano solo sul server (api/_storage.ts); l'accesso richiede un ID token
+// Firebase verificato (api/_auth.ts) con permesso "home" (o ruolo "super").
 //
 // Variabili d'ambiente (Netlify / Vercel):
-//   ADMIN_PASSWORD        password per entrare in /admin
+//   FIREBASE_PROJECT_ID   ID progetto Firebase
+//   FIREBASE_DATABASE_ID  ID database Firestore
 //   BUNNY_STORAGE_ZONE    nome della storage zone (es. radioamble)
 //   BUNNY_STORAGE_KEY     password della storage zone
 //   BUNNY_STORAGE_HOST    opzionale, default storage.bunnycdn.com
@@ -11,7 +13,7 @@
 //   BUNNY_CDN_BASE        base degli URL per i nuovi file e purge
 //   CDN_ALLOWED_BASES     elenco separato da virgole delle basi URL media ammesse
 
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { verifyAdminRequest, writeServerAuditLog } from './_auth';
 import {
   backupJson,
   formatAllowedBasesHint,
@@ -40,12 +42,6 @@ function json(status: number, body: unknown) {
     status,
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
   });
-}
-
-function sameSecret(a: string, b: string) {
-  const ha = createHash('sha256').update(a).digest();
-  const hb = createHash('sha256').update(b).digest();
-  return timingSafeEqual(ha, hb);
 }
 
 function cleanConfig(input: unknown, allowedBases: readonly string[]) {
@@ -220,14 +216,9 @@ function cleanConfig(input: unknown, allowedBases: readonly string[]) {
 export async function POST(request: Request): Promise<Response> {
   if (request.method !== 'POST') return json(405, { error: 'Usa POST' });
 
-  const { ADMIN_PASSWORD } = process.env;
-  if (!ADMIN_PASSWORD || !isStorageConfigured()) {
-    return json(500, { error: 'Variabili d’ambiente mancanti sul server' });
-  }
-
-  const password = request.headers.get('x-admin-password') || '';
-  if (!sameSecret(password, ADMIN_PASSWORD)) {
-    return json(401, { error: 'Password errata' });
+  const auth = await verifyAdminRequest(request, 'home');
+  if ('error' in auth) {
+    return json(auth.status, { error: auth.error });
   }
 
   let body: unknown;
@@ -237,9 +228,13 @@ export async function POST(request: Request): Promise<Response> {
     return json(400, { error: 'JSON non leggibile' });
   }
 
-  // Richiesta di sola verifica password dal login della dashboard
+  // Richiesta di verifica token + permesso "home"
   if (body && typeof body === 'object' && (body as { check?: boolean }).check === true) {
-    return json(200, { ok: true });
+    return json(200, { ok: true, role: auth.admin.role, permissions: auth.admin.permissions });
+  }
+
+  if (!isStorageConfigured()) {
+    return json(500, { error: 'Variabili storage mancanti sul server' });
   }
 
   const allowedBases = getAllowedCdnBases();
@@ -261,6 +256,12 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const purged = await purgePath(CONFIG_PATH).catch(() => false);
+
+  await writeServerAuditLog(auth.admin, {
+    section: 'home',
+    action: 'salvato sfondo e configurazione',
+    detail: `modalità ${config.mode}`,
+  });
 
   return json(200, { ok: true, purged, config });
 }

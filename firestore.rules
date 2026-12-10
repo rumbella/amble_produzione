@@ -12,7 +12,80 @@ service cloud.firestore {
     function incoming() { return request.resource.data; }
     function existing() { return resource.data; }
     function userPath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function adminPath() { return /databases/$(database)/documents/admins/$(request.auth.uid); }
+    function invitePath(email) { return /databases/$(database)/documents/adminInvites/$(email); }
+    function livePath() { return /databases/$(database)/documents/config/live; }
+    function limitPath() { return /databases/$(database)/documents/msgLimits/$(request.auth.uid); }
+    function banPath() { return /databases/$(database)/documents/bans/$(request.auth.uid); }
 
+    // ---------- RUOLI ----------
+    function adminData() { return get(adminPath()).data; }
+    function isAdmin() {
+      return isSignedIn() && exists(adminPath())
+        && adminData().role in ['super', 'editor']
+        && adminData().get('active', true) == true;
+    }
+    function isSuper() { return isAdmin() && adminData().role == 'super'; }
+    function hasPerm(p) {
+      return isSuper() || (isAdmin() && (p in adminData().get('permissions', [])));
+    }
+    function validPerms(list) {
+      return list is list && list.size() <= 4
+        && list.hasOnly(['home', 'sponsorships', 'messages', 'stats']);
+    }
+
+    match /admins/{uid} {
+      allow read: if isOwner(uid) || isSuper();
+
+      allow create: if (
+          isSuper()
+          && incoming().role == 'editor'
+          && incoming().keys().hasOnly(['role', 'email', 'name', 'permissions', 'active', 'addedBy', 'addedAt'])
+          && validPerms(incoming().permissions)
+          && incoming().addedBy == request.auth.uid
+        ) || (
+          isOwner(uid)
+          && request.auth.token.email_verified == true
+          && exists(invitePath(request.auth.token.email.lower()))
+          && incoming().role == 'editor'
+          && incoming().keys().hasOnly(['role', 'email', 'name', 'permissions', 'active', 'addedBy', 'addedAt'])
+          && incoming().email == request.auth.token.email.lower()
+          && incoming().permissions == get(invitePath(request.auth.token.email.lower())).data.permissions
+          && incoming().addedBy == get(invitePath(request.auth.token.email.lower())).data.invitedBy
+          && incoming().active == true
+        );
+
+      allow update: if isSuper()
+        && existing().role == 'editor'
+        && incoming().role == 'editor'
+        && incoming().diff(existing()).affectedKeys().hasOnly(['permissions', 'active', 'name'])
+        && validPerms(incoming().permissions);
+
+      allow delete: if isSuper() && existing().role == 'editor';
+    }
+
+    match /adminInvites/{email} {
+      allow read: if isSuper() || (isSignedIn() && request.auth.token.email.lower() == email);
+      allow create, update: if isSuper()
+        && incoming().keys().hasOnly(['permissions', 'invitedBy', 'invitedAt', 'name'])
+        && validPerms(incoming().permissions)
+        && incoming().invitedBy == request.auth.uid;
+      allow delete: if isSuper() || (isSignedIn() && request.auth.token.email.lower() == email);
+    }
+
+    match /auditLog/{id} {
+      allow read: if isSuper();
+      allow create: if isAdmin()
+        && incoming().keys().hasOnly(['uid', 'email', 'action', 'section', 'detail', 'at'])
+        && incoming().uid == request.auth.uid
+        && incoming().at == request.time
+        && incoming().action is string && incoming().action.size() <= 60
+        && incoming().section is string && incoming().section.size() <= 40
+        && (!('detail' in incoming()) || (incoming().detail is string && incoming().detail.size() <= 300));
+      allow update, delete: if false;
+    }
+
+    // ---------- UTENTI ----------
     function allowedKeys() {
       return ['email', 'displayName', 'photoURL', 'createdAt', 'likes', 'shares'];
     }
@@ -30,26 +103,21 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow read: if isOwner(userId);
-
       allow create: if isOwner(userId)
         && isValidUser(incoming())
         && incoming().get('shares', 0) <= 1;
-
-      // shares può solo restare uguale o crescere di 1
       allow update: if isOwner(userId)
         && isValidUser(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly(allowedKeys())
         && incoming().get('shares', 0) in [existing().get('shares', 0), existing().get('shares', 0) + 1];
-
       allow delete: if isOwner(userId);
     }
 
-    // Contatori pubblici per contenuto
+    // ---------- STATISTICHE ----------
     function prevLikes() { return resource == null ? 0 : resource.data.get('likes', 0); }
     function prevShares() { return resource == null ? 0 : resource.data.get('shares', 0); }
     function newLikes() { return incoming().get('likes', 0); }
     function newShares() { return incoming().get('shares', 0); }
-
     function userHadLike(itemId) {
       return exists(userPath()) && (itemId in get(userPath()).data.likes);
     }
@@ -59,18 +127,14 @@ service cloud.firestore {
     function userSharesBefore() {
       return exists(userPath()) ? get(userPath()).data.get('shares', 0) : 0;
     }
-
-    // +1 like: solo se nello stesso batch il like entra nella scheda utente
     function likeUp(itemId) {
       return newLikes() == prevLikes() + 1 && newShares() == prevShares()
         && !userHadLike(itemId) && userHasLikeAfter(itemId);
     }
-    // -1 like: solo se nello stesso batch il like esce dalla scheda utente
     function likeDown(itemId) {
       return newLikes() == prevLikes() - 1 && newShares() == prevShares()
         && userHadLike(itemId) && !userHasLikeAfter(itemId);
     }
-    // +1 condivisione: solo se nello stesso batch cresce di 1 anche shares dell'utente
     function shareUp() {
       return newShares() == prevShares() + 1 && newLikes() == prevLikes()
         && getAfter(userPath()).data.get('shares', 0) == userSharesBefore() + 1;
@@ -85,6 +149,70 @@ service cloud.firestore {
         && newLikes() >= 0 && newShares() >= 0
         && (likeUp(itemId) || likeDown(itemId) || shareUp());
       allow delete: if false;
+    }
+
+    // ---------- DIRETTA E MESSAGGI ----------
+    function liveOn() {
+      return exists(livePath())
+        && get(livePath()).data.on == true
+        && (!('endsAt' in get(livePath()).data) || get(livePath()).data.endsAt == null
+            || get(livePath()).data.endsAt > request.time);
+    }
+
+    match /config/live {
+      allow read: if true;
+      allow write: if hasPerm('messages')
+        && incoming().keys().hasOnly(['on', 'title', 'startedAt', 'endsAt'])
+        && incoming().on is bool
+        && (!('title' in incoming()) || (incoming().title is string && incoming().title.size() <= 80))
+        && (!('startedAt' in incoming()) || incoming().startedAt is timestamp)
+        && (!('endsAt' in incoming()) || incoming().endsAt == null || incoming().endsAt is timestamp);
+    }
+
+    match /messages/{msgId} {
+      allow read: if hasPerm('messages') || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isSignedIn()
+        && liveOn()
+        && !exists(banPath())
+        && incoming().keys().hasOnly(['uid', 'name', 'photoURL', 'text', 'status', 'createdAt'])
+        && incoming().uid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().text is string
+        && incoming().text.size() >= 1 && incoming().text.size() <= 120
+        && !incoming().text.matches('(?i).*(https?://|www[.]).*')
+        && incoming().name is string && incoming().name.size() <= 60
+        && (!('photoURL' in incoming()) || (incoming().photoURL is string && incoming().photoURL.size() <= 2048))
+        && incoming().createdAt == request.time
+        && getAfter(limitPath()).data.lastAt == request.time;
+      allow update: if hasPerm('messages')
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'approvedAt'])
+        && incoming().status in ['pending', 'approved', 'rejected'];
+      allow delete: if hasPerm('messages');
+    }
+
+    match /feed/{msgId} {
+      allow read: if true;
+      allow create, update: if hasPerm('messages')
+        && incoming().keys().hasOnly(['name', 'photoURL', 'text', 'approvedAt', 'readOnAir'])
+        && incoming().text is string && incoming().text.size() <= 120
+        && incoming().name is string && incoming().name.size() <= 60
+        && incoming().approvedAt is timestamp
+        && (!('readOnAir' in incoming()) || incoming().readOnAir is bool);
+      allow delete: if hasPerm('messages');
+    }
+
+    match /msgLimits/{userId} {
+      allow read: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && incoming().keys().hasOnly(['lastAt'])
+        && incoming().lastAt == request.time
+        && (resource == null || resource.data.lastAt < request.time - duration.value(5, 'm'));
+      allow delete: if false;
+    }
+
+    match /bans/{userId} {
+      allow read: if hasPerm('messages') || isOwner(userId);
+      allow write: if hasPerm('messages');
     }
   }
 }

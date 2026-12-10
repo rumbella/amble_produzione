@@ -1,12 +1,39 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, Image as ImageIcon, Film, Layers, Plus, Trash2, Save, LogOut, BarChart3, Copy, Check, RefreshCw } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import type { User } from 'firebase/auth';
+import {
+  ArrowDown,
+  ArrowUp,
+  Image as ImageIcon,
+  Film,
+  Layers,
+  Plus,
+  Trash2,
+  Save,
+  LogOut,
+  BarChart3,
+  Copy,
+  Check,
+  RefreshCw,
+  MessageSquare,
+  ShieldAlert,
+  Shield,
+} from 'lucide-react';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../lib/firebase';
+import { useAuth } from '../contexts/AuthContext';
+import {
+  AdminRecord,
+  AdminResolutionResult,
+  hasAdminPerm,
+  resolveOrActivateAdmin,
+} from '../lib/adminAuth';
 import { getLikedItemDetails } from '../lib/itemDetails';
 import { HomeBackground } from '../components/HomeBackground';
 import { PlayerSponsor } from '../components/PlayerSponsor';
 import { PlayerTicker } from '../components/PlayerTicker';
 import { AdminSponsorships } from '../components/admin/AdminSponsorships';
+import { AdminAccessManager } from '../components/admin/AdminAccessManager';
+import { AdminAuditLog } from '../components/admin/AdminAuditLog';
 import { FALLBACK_CONFIG, fetchHomepageConfig } from '../hooks/useHomepageConfig';
 import {
   CDN_BASE,
@@ -29,52 +56,62 @@ import {
   TickerStyle,
 } from '../types/homepage';
 
-const PW_KEY = 'ra_admin_pw';
-
 const newId = () => Math.random().toString(36).slice(2, 10);
 
 const cleanUrl = cleanMediaInputUrl;
 
-function readPw() {
-  try {
-    return sessionStorage.getItem(PW_KEY) || '';
-  } catch {
-    return '';
+class ApiAuthError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
   }
 }
 
-async function callApi(password: string, body: unknown) {
-  const res = await fetch('/api/homepage', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-admin-password': password },
-    body: JSON.stringify(body),
-  });
+async function callHomepageApi(
+  getIdToken: (forceRefresh?: boolean) => Promise<string>,
+  body: unknown,
+) {
+  const send = async (forceRefresh: boolean) => {
+    const token = await getIdToken(forceRefresh);
+    return fetch('/api/homepage', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(body),
+    });
+  };
+
+  let res = await send(false);
+  if (res.status === 401) {
+    res = await send(true);
+  }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Errore ${res.status}`);
+  if (!res.ok) {
+    const msg = data.error || `Errore ${res.status}`;
+    if (res.status === 401 || res.status === 403) {
+      throw new ApiAuthError(msg, res.status);
+    }
+    throw new Error(msg);
+  }
   return data;
 }
 
-/* ---------- Login ---------- */
+/* ---------- Accesso Google & Accesso riservato ---------- */
 
-function Login({ onOk }: { onOk: (pw: string) => void }) {
-  const [pw, setPw] = useState('');
-  const [error, setError] = useState('');
+function AdminGoogleLogin({ onSignIn }: { onSignIn: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleLogin = async () => {
     setBusy(true);
     setError('');
     try {
-      await callApi(pw, { check: true });
-      try {
-        sessionStorage.setItem(PW_KEY, pw);
-      } catch {
-        /* ok anche senza */
-      }
-      onOk(pw);
+      await onSignIn();
     } catch (err) {
-      setError((err as Error).message);
+      setError((err as Error).message || 'Impossibile completare l’accesso con Google.');
     } finally {
       setBusy(false);
     }
@@ -82,24 +119,82 @@ function Login({ onOk }: { onOk: (pw: string) => void }) {
 
   return (
     <div className="min-h-[100dvh] flex items-center justify-center bg-[#0a0a0a] p-6">
-      <form onSubmit={submit} className="w-full max-w-sm space-y-4">
-        <h1 className="font-space text-white text-xl font-bold tracking-widest">RADIOAMBLÈ · ADMIN</h1>
-        <input
-          type="password"
-          value={pw}
-          onChange={(e) => setPw(e.target.value)}
-          placeholder="Password"
-          autoFocus
-          className="w-full rounded-lg bg-white/5 border border-white/15 px-4 py-3 text-white outline-none focus:border-white/40"
-        />
-        {error && <p className="text-red-400 text-sm">{error}</p>}
+      <div className="w-full max-w-sm rounded-xl border border-white/10 bg-white/[0.02] p-6 space-y-5 text-center">
+        <div className="space-y-1.5">
+          <h1 className="font-space text-white text-xl font-bold tracking-widest">RADIOAMBLÈ · ADMIN</h1>
+          <p className="text-xs text-white/55">
+            Accedi con il tuo account Google personale autorizzato per gestire la dashboard.
+          </p>
+        </div>
+
+        {error && <p className="text-red-400 text-xs">{error}</p>}
+
         <button
-          disabled={busy || !pw}
-          className="w-full rounded-lg bg-white text-black font-bold py-3 disabled:opacity-40"
+          type="button"
+          onClick={handleLogin}
+          disabled={busy}
+          className="w-full rounded-lg bg-white text-black font-bold py-3 px-4 text-sm hover:bg-white/90 disabled:opacity-40 transition cursor-pointer"
         >
-          {busy ? 'Verifico…' : 'Entra'}
+          {busy ? 'Accesso in corso…' : 'Accedi con Google'}
         </button>
-      </form>
+      </div>
+    </div>
+  );
+}
+
+function AccessDeniedScreen({
+  email,
+  reason,
+  onRetry,
+  onLogout,
+}: {
+  email: string;
+  reason: 'suspended' | 'unverified_invite' | 'denied';
+  onRetry: () => void;
+  onLogout: () => Promise<void>;
+}) {
+  const message =
+    reason === 'suspended'
+      ? 'Questo account gestore è attualmente sospeso. Contatta un amministratore super per riattivarlo.'
+      : reason === 'unverified_invite'
+        ? 'Esiste un invito per questo indirizzo, ma l’email del tuo account non risulta verificata. Accedi con Google per completare l’attivazione.'
+        : 'Questo account Google non è autorizzato ad accedere alla dashboard. Chiedi a un amministratore super di invitare il tuo indirizzo email.';
+
+  return (
+    <div className="min-h-[100dvh] flex items-center justify-center bg-[#0a0a0a] p-6">
+      <div className="w-full max-w-md rounded-xl border border-white/10 bg-white/[0.02] p-6 space-y-5 text-center">
+        <div className="mx-auto w-11 h-11 rounded-full bg-red-500/15 border border-red-500/30 flex items-center justify-center text-red-300">
+          <ShieldAlert size={20} />
+        </div>
+        <div className="space-y-2">
+          <h1 className="font-space text-white text-lg font-bold tracking-widest uppercase">
+            Accesso riservato
+          </h1>
+          <p className="text-xs text-white/65 leading-relaxed">{message}</p>
+          {email && (
+            <p className="text-xs font-mono text-white/50 bg-white/5 border border-white/10 rounded-md px-3 py-1.5 inline-block">
+              {email}
+            </p>
+          )}
+        </div>
+
+        <div className="flex items-center justify-center gap-2.5 pt-1">
+          <button
+            type="button"
+            onClick={onRetry}
+            className="rounded-lg border border-white/20 px-4 py-2 text-xs font-medium text-white/85 hover:text-white hover:border-white/40 cursor-pointer"
+          >
+            Riprova verifica
+          </button>
+          <button
+            type="button"
+            onClick={onLogout}
+            className="flex items-center gap-1.5 rounded-lg bg-white text-black font-bold px-4 py-2 text-xs hover:bg-white/90 cursor-pointer"
+          >
+            <LogOut size={14} /> Esci
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -732,25 +827,87 @@ const MODES: { id: HomeBgMode; label: string; Icon: typeof Film }[] = [
   { id: 'slideshow', label: 'Slideshow', Icon: Layers },
 ];
 
-function Editor({ password, onLogout }: { password: string; onLogout: () => void }) {
-  const [section, setSection] = useState<'homepage' | 'sponsorships'>('homepage');
+type AdminSection = 'homepage' | 'sponsorships' | 'messages' | 'stats' | 'accessi' | 'registro';
+
+function MessagesPlaceholderSection() {
+  return (
+    <div className="max-w-3xl mx-auto p-5">
+      <div className="rounded-lg border border-white/10 bg-white/[0.02] p-6 space-y-2">
+        <div className="flex items-center gap-2 text-white/75">
+          <MessageSquare size={16} />
+          <h2 className="text-xs uppercase tracking-widest font-semibold">Messaggi in diretta</h2>
+        </div>
+        <p className="text-sm text-white/55">
+          La moderazione dei messaggi in diretta sarà disponibile qui non appena la funzione live verrà attivata.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function Editor({
+  user,
+  admin,
+  justActivated,
+  onLogout,
+  onUnauthorized,
+}: {
+  user: User;
+  admin: AdminRecord;
+  justActivated?: boolean;
+  onLogout: () => Promise<void>;
+  onUnauthorized: () => void;
+}) {
+  const availableSections = useMemo<{ id: AdminSection; label: string }[]>(() => {
+    const tabs: { id: AdminSection; label: string }[] = [];
+    if (hasAdminPerm(admin, 'home')) tabs.push({ id: 'homepage', label: 'Homepage' });
+    if (hasAdminPerm(admin, 'sponsorships')) tabs.push({ id: 'sponsorships', label: 'Sponsorizzazioni' });
+    if (hasAdminPerm(admin, 'messages')) tabs.push({ id: 'messages', label: 'Messaggi' });
+    if (hasAdminPerm(admin, 'stats')) tabs.push({ id: 'stats', label: 'Statistiche' });
+    if (admin.role === 'super') {
+      tabs.push({ id: 'accessi', label: 'Accessi' });
+      tabs.push({ id: 'registro', label: 'Registro' });
+    }
+    return tabs;
+  }, [admin]);
+
+  const [section, setSection] = useState<AdminSection>(() => availableSections[0]?.id ?? 'homepage');
   const [draft, setDraft] = useState<HomepageConfig | null>(null);
   const [bulk, setBulk] = useState('');
   const [status, setStatus] = useState<{ kind: 'ok' | 'warn' | 'error'; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    fetchHomepageConfig().then((c) => setDraft(c ?? FALLBACK_CONFIG));
-  }, []);
+  const canHome = hasAdminPerm(admin, 'home');
 
-  if (!draft) return <div className="h-[100dvh] overflow-y-auto bg-[#0a0a0a] text-white/60 p-8">Carico la configurazione…</div>;
+  useEffect(() => {
+    if (availableSections.length > 0 && !availableSections.some((t) => t.id === section)) {
+      setSection(availableSections[0].id);
+    }
+  }, [availableSections, section]);
+
+  useEffect(() => {
+    if (!canHome) return;
+    let cancelled = false;
+    fetchHomepageConfig().then((c) => {
+      if (!cancelled) setDraft(c ?? FALLBACK_CONFIG);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [canHome]);
+
+  const getIdToken = useCallback(
+    (forceRefresh = false) => user.getIdToken(forceRefresh),
+    [user],
+  );
 
   const update = (patch: Partial<HomepageConfig>) => {
+    if (!draft) return;
     setDraft({ ...draft, ...patch });
     setStatus(null);
   };
 
-  const slides = draft.slides;
+  const slides = draft?.slides ?? [];
   const setSlide = (i: number, item: HomeMediaItem) => update({ slides: slides.map((s, j) => (j === i ? item : s)) });
   const move = (i: number, dir: -1 | 1) => {
     const j = i + dir;
@@ -774,10 +931,11 @@ function Editor({ password, onLogout }: { password: string; onLogout: () => void
   };
 
   const save = async () => {
+    if (!draft) return;
     setSaving(true);
     setStatus(null);
     try {
-      const res = await callApi(password, draft);
+      const res = await callHomepageApi(getIdToken, draft);
       setDraft(res.config);
       setStatus(
         res.purged
@@ -786,69 +944,120 @@ function Editor({ password, onLogout }: { password: string; onLogout: () => void
       );
     } catch (err) {
       const msg = (err as Error).message;
-      if (msg === 'Password errata') onLogout();
+      if (err instanceof ApiAuthError) {
+        onUnauthorized();
+      }
       setStatus({ kind: 'error', text: msg });
     } finally {
       setSaving(false);
     }
   };
 
-  // Anteprima: per i video singoli serve almeno il link
-  const previewReady =
-    (draft.mode === 'image' && draft.image?.url) ||
-    (draft.mode === 'video' && draft.video?.url) ||
-    (draft.mode === 'slideshow' && slides.some((s) => s.url));
+  const previewReady = Boolean(
+    draft &&
+      ((draft.mode === 'image' && draft.image?.url) ||
+        (draft.mode === 'video' && draft.video?.url) ||
+        (draft.mode === 'slideshow' && slides.some((s) => s.url))),
+  );
 
   return (
     <div className="h-[100dvh] overflow-y-auto overscroll-contain bg-[#0a0a0a] text-white">
       <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-b border-white/10 bg-[#0a0a0a]/90 backdrop-blur">
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-3">
           <h1 className="font-space font-bold tracking-widest text-sm">RADIOAMBLÈ · ADMIN</h1>
-          <nav className="flex items-center gap-1 rounded-lg bg-white/5 p-1 border border-white/10">
-            <button
-              type="button"
-              onClick={() => setSection('homepage')}
-              className={`px-3 py-1.5 rounded-md text-xs font-space font-bold uppercase tracking-wider transition cursor-pointer ${
-                section === 'homepage' ? 'bg-white text-black' : 'text-white/65 hover:text-white'
-              }`}
-            >
-              Homepage
-            </button>
-            <button
-              type="button"
-              onClick={() => setSection('sponsorships')}
-              className={`px-3 py-1.5 rounded-md text-xs font-space font-bold uppercase tracking-wider transition cursor-pointer ${
-                section === 'sponsorships' ? 'bg-white text-black' : 'text-white/65 hover:text-white'
-              }`}
-            >
-              Sponsorizzazioni
-            </button>
-          </nav>
+          {availableSections.length > 0 && (
+            <nav className="flex flex-wrap items-center gap-1 rounded-lg bg-white/5 p-1 border border-white/10">
+              {availableSections.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setSection(tab.id)}
+                  className={`px-3 py-1.5 rounded-md text-xs font-space font-bold uppercase tracking-wider transition cursor-pointer ${
+                    section === tab.id ? 'bg-white text-black' : 'text-white/65 hover:text-white'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </nav>
+          )}
         </div>
-        <div className="flex items-center gap-2">
-          {section === 'homepage' && (
+
+        <div className="flex items-center gap-2.5">
+          {section === 'homepage' && canHome && (
             <button
+              type="button"
               onClick={save}
-              disabled={saving}
+              disabled={saving || !draft}
               className="flex items-center gap-2 rounded-md bg-white text-black text-sm font-bold px-4 py-2 disabled:opacity-40 cursor-pointer"
             >
               <Save size={16} /> {saving ? 'Salvo…' : 'Salva e pubblica'}
             </button>
           )}
-          <button onClick={onLogout} className="p-2 text-white/50 hover:text-white cursor-pointer" aria-label="Esci">
+
+          <div className="hidden sm:flex items-center gap-2 rounded-md border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs">
+            <span className="text-white/75 max-w-[180px] truncate">{admin.email || user.email}</span>
+            <span
+              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-space uppercase ${
+                admin.role === 'super'
+                  ? 'bg-[#ff2e55]/20 text-[#ff8aa0]'
+                  : 'bg-white/10 text-white/75'
+              }`}
+            >
+              {admin.role === 'super' && <Shield size={10} />}
+              {admin.role}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={onLogout}
+            className="p-2 text-white/50 hover:text-white cursor-pointer"
+            aria-label="Esci"
+            title="Esci"
+          >
             <LogOut size={18} />
           </button>
         </div>
       </header>
 
-      {section === 'sponsorships' ? (
-        <AdminSponsorships password={password} onLogout={onLogout} />
+      {justActivated && (
+        <div className="mx-5 mt-4 rounded-md bg-emerald-500/15 border border-emerald-500/30 px-4 py-3 text-xs text-emerald-200">
+          Benvenuto! Il tuo invito è stato attivato sul tuo account Google ({admin.email}).
+        </div>
+      )}
+
+      {availableSections.length === 0 ? (
+        <div className="max-w-xl mx-auto p-8 text-center space-y-2">
+          <p className="text-sm text-white/80 font-medium">Nessuna sezione abilitata</p>
+          <p className="text-xs text-white/50">
+            Il tuo account gestore è attivo, ma non ha ancora permessi assegnati. Contatta un amministratore super.
+          </p>
+        </div>
+      ) : section === 'sponsorships' ? (
+        <AdminSponsorships getIdToken={getIdToken} onUnauthorized={onUnauthorized} />
+      ) : section === 'messages' ? (
+        <MessagesPlaceholderSection />
+      ) : section === 'stats' ? (
+        <div className="max-w-5xl mx-auto p-5">
+          <ContentStatsSection />
+        </div>
+      ) : section === 'accessi' && admin.role === 'super' ? (
+        <AdminAccessManager currentUser={user} currentAdmin={admin} />
+      ) : section === 'registro' && admin.role === 'super' ? (
+        <AdminAuditLog />
+      ) : !draft ? (
+        <div className="text-white/60 p-8 text-sm">Carico la configurazione…</div>
       ) : (
         <>
           {status && (
             <div
               className={`mx-5 mt-4 rounded-md px-4 py-3 text-sm ${
-                status.kind === 'ok' ? 'bg-emerald-500/15 text-emerald-300' : status.kind === 'warn' ? 'bg-amber-500/15 text-amber-300' : 'bg-red-500/15 text-red-300'
+                status.kind === 'ok'
+                  ? 'bg-emerald-500/15 text-emerald-300'
+                  : status.kind === 'warn'
+                    ? 'bg-amber-500/15 text-amber-300'
+                    : 'bg-red-500/15 text-red-300'
               }`}
             >
               {status.text}
@@ -856,167 +1065,165 @@ function Editor({ password, onLogout }: { password: string; onLogout: () => void
           )}
 
           <div className="grid md:grid-cols-[1fr_320px] gap-8 p-5">
-        <section className="space-y-6 min-w-0">
-          {/* Modalità */}
-          <div>
-            <h2 className="text-xs uppercase tracking-widest text-white/50 mb-2">Sfondo attivo</h2>
-            <div className="grid grid-cols-3 gap-2">
-              {MODES.map(({ id, label, Icon }) => (
-                <button
-                  key={id}
-                  onClick={() => update({ mode: id })}
-                  className={`flex flex-col items-center gap-1 rounded-lg border py-3 text-sm ${
-                    draft.mode === id ? 'border-white bg-white/10' : 'border-white/15 text-white/60 hover:border-white/40'
-                  }`}
-                >
-                  <Icon size={20} />
-                  {label}
-                </button>
-              ))}
-            </div>
-            <p className="text-xs text-white/40 mt-2">
-              Le tre impostazioni restano salvate: puoi preparare lo slideshow e attivarlo quando vuoi.
-            </p>
-          </div>
-
-          {draft.mode === 'video' && (
-            <div className="space-y-2">
-              <h2 className="text-xs uppercase tracking-widest text-white/50">Video in loop</h2>
-              <ItemFields
-                fixedType="video"
-                item={draft.video ?? { id: newId(), type: 'video', url: '' }}
-                onChange={(video) => update({ video: video.url ? video : undefined })}
-              />
-            </div>
-          )}
-
-          {draft.mode === 'image' && (
-            <div className="space-y-2">
-              <h2 className="text-xs uppercase tracking-widest text-white/50">Immagine fissa</h2>
-              <ItemFields
-                fixedType="image"
-                item={draft.image ?? { id: newId(), type: 'image', url: '' }}
-                onChange={(image) => update({ image: image.url ? image : undefined })}
-              />
-            </div>
-          )}
-
-          {draft.mode === 'slideshow' && (
-            <div className="space-y-4">
-              <div className="flex items-end gap-4 flex-wrap">
-                <label className="text-xs text-white/60">
-                  Secondi per immagine
-                  <input
-                    type="number"
-                    min={3}
-                    max={120}
-                    value={draft.imageDuration}
-                    onChange={(e) => update({ imageDuration: Number(e.target.value) || 10 })}
-                    className="block mt-1 w-24 rounded-md bg-white/5 border border-white/15 px-3 py-2 text-sm text-white"
-                  />
-                </label>
-                <p className="text-xs text-white/40 flex-1 min-w-[200px]">
-                  I video passano alla slide successiva quando finiscono, oppure dopo i secondi che imposti.
-                  Solo immagini = transizione "liquida" attuale; con video = dissolvenza.
+            <section className="space-y-6 min-w-0">
+              {/* Modalità */}
+              <div>
+                <h2 className="text-xs uppercase tracking-widest text-white/50 mb-2">Sfondo attivo</h2>
+                <div className="grid grid-cols-3 gap-2">
+                  {MODES.map(({ id, label, Icon }) => (
+                    <button
+                      key={id}
+                      onClick={() => update({ mode: id })}
+                      className={`flex flex-col items-center gap-1 rounded-lg border py-3 text-sm ${
+                        draft.mode === id ? 'border-white bg-white/10' : 'border-white/15 text-white/60 hover:border-white/40'
+                      }`}
+                    >
+                      <Icon size={20} />
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-xs text-white/40 mt-2">
+                  Le tre impostazioni restano salvate: puoi preparare lo slideshow e attivarlo quando vuoi.
                 </p>
               </div>
 
-              <ol className="space-y-3">
-                {slides.map((s, i) => (
-                  <li key={s.id} className="rounded-lg border border-white/10 p-3">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-xs text-white/40">#{i + 1}</span>
-                      <div className="flex gap-1">
-                        <button onClick={() => move(i, -1)} disabled={i === 0} className="p-1.5 text-white/60 disabled:opacity-20" aria-label="Su">
-                          <ArrowUp size={16} />
-                        </button>
-                        <button onClick={() => move(i, 1)} disabled={i === slides.length - 1} className="p-1.5 text-white/60 disabled:opacity-20" aria-label="Giù">
-                          <ArrowDown size={16} />
-                        </button>
-                        <button onClick={() => remove(i)} className="p-1.5 text-red-400/80" aria-label="Elimina">
-                          <Trash2 size={16} />
-                        </button>
-                      </div>
-                    </div>
-                    <ItemFields item={s} onChange={(next) => setSlide(i, next)} showDuration />
-                  </li>
-                ))}
-              </ol>
+              {draft.mode === 'video' && (
+                <div className="space-y-2">
+                  <h2 className="text-xs uppercase tracking-widest text-white/50">Video in loop</h2>
+                  <ItemFields
+                    fixedType="video"
+                    item={draft.video ?? { id: newId(), type: 'video', url: '' }}
+                    onChange={(video) => update({ video: video.url ? video : undefined })}
+                  />
+                </div>
+              )}
 
-              <div className="space-y-2">
-                <textarea
-                  value={bulk}
-                  onChange={(e) => setBulk(e.target.value)}
-                  rows={3}
-                  placeholder="Incolla uno o più link Bunny (uno per riga): immagini e video, il tipo si riconosce da solo"
-                  className={inputCls}
+              {draft.mode === 'image' && (
+                <div className="space-y-2">
+                  <h2 className="text-xs uppercase tracking-widest text-white/50">Immagine fissa</h2>
+                  <ItemFields
+                    fixedType="image"
+                    item={draft.image ?? { id: newId(), type: 'image', url: '' }}
+                    onChange={(image) => update({ image: image.url ? image : undefined })}
+                  />
+                </div>
+              )}
+
+              {draft.mode === 'slideshow' && (
+                <div className="space-y-4">
+                  <div className="flex items-end gap-4 flex-wrap">
+                    <label className="text-xs text-white/60">
+                      Secondi per immagine
+                      <input
+                        type="number"
+                        min={3}
+                        max={120}
+                        value={draft.imageDuration}
+                        onChange={(e) => update({ imageDuration: Number(e.target.value) || 10 })}
+                        className="block mt-1 w-24 rounded-md bg-white/5 border border-white/15 px-3 py-2 text-sm text-white"
+                      />
+                    </label>
+                    <p className="text-xs text-white/40 flex-1 min-w-[200px]">
+                      I video passano alla slide successiva quando finiscono, oppure dopo i secondi che imposti.
+                      Solo immagini = transizione "liquida" attuale; con video = dissolvenza.
+                    </p>
+                  </div>
+
+                  <ol className="space-y-3">
+                    {slides.map((s, i) => (
+                      <li key={s.id} className="rounded-lg border border-white/10 p-3">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-xs text-white/40">#{i + 1}</span>
+                          <div className="flex gap-1">
+                            <button onClick={() => move(i, -1)} disabled={i === 0} className="p-1.5 text-white/60 disabled:opacity-20" aria-label="Su">
+                              <ArrowUp size={16} />
+                            </button>
+                            <button onClick={() => move(i, 1)} disabled={i === slides.length - 1} className="p-1.5 text-white/60 disabled:opacity-20" aria-label="Giù">
+                              <ArrowDown size={16} />
+                            </button>
+                            <button onClick={() => remove(i)} className="p-1.5 text-red-400/80" aria-label="Elimina">
+                              <Trash2 size={16} />
+                            </button>
+                          </div>
+                        </div>
+                        <ItemFields item={s} onChange={(next) => setSlide(i, next)} showDuration />
+                      </li>
+                    ))}
+                  </ol>
+
+                  <div className="space-y-2">
+                    <textarea
+                      value={bulk}
+                      onChange={(e) => setBulk(e.target.value)}
+                      rows={3}
+                      placeholder="Incolla uno o più link Bunny (uno per riga): immagini e video, il tipo si riconosce da solo"
+                      className={inputCls}
+                    />
+                    <button
+                      onClick={addBulk}
+                      disabled={!bulk.trim()}
+                      className="flex items-center gap-2 rounded-md border border-white/20 px-3 py-2 text-sm disabled:opacity-30"
+                    >
+                      <Plus size={16} /> Aggiungi allo slideshow
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Scurimento */}
+              <div>
+                <h2 className="text-xs uppercase tracking-widest text-white/50 mb-2">
+                  Scurimento sfondo · {Math.round(draft.overlay * 100)}%
+                </h2>
+                <input
+                  type="range"
+                  min={0}
+                  max={0.9}
+                  step={0.05}
+                  value={draft.overlay}
+                  onChange={(e) => update({ overlay: Number(e.target.value) })}
+                  className="w-full"
                 />
-                <button
-                  onClick={addBulk}
-                  disabled={!bulk.trim()}
-                  className="flex items-center gap-2 rounded-md border border-white/20 px-3 py-2 text-sm disabled:opacity-30"
-                >
-                  <Plus size={16} /> Aggiungi allo slideshow
-                </button>
+                <p className="text-xs text-white/40 mt-1">Alza se testi e player si leggono male sopra lo sfondo.</p>
               </div>
-            </div>
-          )}
 
-          {/* Scurimento */}
-          <div>
-            <h2 className="text-xs uppercase tracking-widest text-white/50 mb-2">
-              Scurimento sfondo · {Math.round(draft.overlay * 100)}%
-            </h2>
-            <input
-              type="range"
-              min={0}
-              max={0.9}
-              step={0.05}
-              value={draft.overlay}
-              onChange={(e) => update({ overlay: Number(e.target.value) })}
-              className="w-full"
-            />
-            <p className="text-xs text-white/40 mt-1">Alza se testi e player si leggono male sopra lo sfondo.</p>
-          </div>
+              <SponsorFields
+                sponsor={draft.sponsor ?? DEFAULT_SPONSOR}
+                onChange={(sponsor) => update({ sponsor })}
+              />
 
-          <SponsorFields
-            sponsor={draft.sponsor ?? DEFAULT_SPONSOR}
-            onChange={(sponsor) => update({ sponsor })}
-          />
+              <TickerFields
+                ticker={resolveTicker(draft.ticker)}
+                onChange={(ticker) => update({ ticker })}
+              />
 
-          <TickerFields
-            ticker={resolveTicker(draft.ticker)}
-            onChange={(ticker) => update({ ticker })}
-          />
+              {draft.updatedAt && (
+                <p className="text-xs text-white/30">Ultimo salvataggio: {new Date(draft.updatedAt).toLocaleString('it-IT')}</p>
+              )}
+            </section>
 
-          {draft.updatedAt && (
-            <p className="text-xs text-white/30">Ultimo salvataggio: {new Date(draft.updatedAt).toLocaleString('it-IT')}</p>
-          )}
-
-          <ContentStatsSection />
-        </section>
-
-        {/* Anteprima telefono */}
-        <aside className="md:sticky md:top-20 self-start">
-          <h2 className="text-xs uppercase tracking-widest text-white/50 mb-2">Anteprima (non ancora pubblicata)</h2>
-          <div className="relative w-full max-w-[300px] aspect-[9/19] rounded-[28px] overflow-hidden border border-white/15 bg-black">
-            {previewReady ? (
-              <HomeBackground config={draft} />
-            ) : (
-              <div className="absolute inset-0 flex items-center justify-center text-xs text-white/30 p-6 text-center">
-                Inserisci un link per vedere l'anteprima
+            {/* Anteprima telefono */}
+            <aside className="md:sticky md:top-20 self-start">
+              <h2 className="text-xs uppercase tracking-widest text-white/50 mb-2">Anteprima (non ancora pubblicata)</h2>
+              <div className="relative w-full max-w-[300px] aspect-[9/19] rounded-[28px] overflow-hidden border border-white/15 bg-black">
+                {previewReady ? (
+                  <HomeBackground config={draft} />
+                ) : (
+                  <div className="absolute inset-0 flex items-center justify-center text-xs text-white/30 p-6 text-center">
+                    Inserisci un link per vedere l'anteprima
+                  </div>
+                )}
+                {/* Striscia edge-to-edge + player semplificato sopra lo sfondo */}
+                <div className="absolute inset-x-0 bottom-7 flex flex-col items-center">
+                  <PlayerTicker config={resolveTicker(draft.ticker)} contained className="mb-1.5" />
+                  <div className="w-[calc(100%-24px)] rounded-xl bg-[#0c0c0e]/45 backdrop-blur-md border border-white/15 px-3 py-3 flex flex-col items-center text-center">
+                    <PlayerSponsor sponsor={draft.sponsor ?? DEFAULT_SPONSOR} />
+                    <div className="mt-2 w-9 h-9 rounded-full bg-white" />
+                  </div>
+                </div>
               </div>
-            )}
-            {/* Striscia edge-to-edge + player semplificato sopra lo sfondo */}
-            <div className="absolute inset-x-0 bottom-7 flex flex-col items-center">
-              <PlayerTicker config={resolveTicker(draft.ticker)} contained className="mb-1.5" />
-              <div className="w-[calc(100%-24px)] rounded-xl bg-[#0c0c0e]/45 backdrop-blur-md border border-white/15 px-3 py-3 flex flex-col items-center text-center">
-                <PlayerSponsor sponsor={draft.sponsor ?? DEFAULT_SPONSOR} />
-                <div className="mt-2 w-9 h-9 rounded-full bg-white" />
-              </div>
-            </div>
-          </div>
-        </aside>
+            </aside>
           </div>
         </>
       )}
@@ -1025,16 +1232,111 @@ function Editor({ password, onLogout }: { password: string; onLogout: () => void
 }
 
 export default function AdminHome() {
-  const [password, setPassword] = useState(readPw);
+  const { user, loading: authLoading, signIn, logOut } = useAuth();
+  const [checkingRole, setCheckingRole] = useState(false);
+  const [resolution, setResolution] = useState<AdminResolutionResult | null>(null);
+  const [checkError, setCheckError] = useState('');
+  const [recheckNonce, setRecheckNonce] = useState(0);
 
-  const logout = () => {
-    try {
-      sessionStorage.removeItem(PW_KEY);
-    } catch {
-      /* niente */
+  const triggerRecheck = useCallback(() => {
+    setRecheckNonce((n) => n + 1);
+  }, []);
+
+  useEffect(() => {
+    if (authLoading) return;
+    if (!user) {
+      setResolution(null);
+      setCheckError('');
+      setCheckingRole(false);
+      return;
     }
-    setPassword('');
-  };
 
-  return password ? <Editor password={password} onLogout={logout} /> : <Login onOk={setPassword} />;
+    let cancelled = false;
+    setCheckingRole(true);
+    setCheckError('');
+
+    resolveOrActivateAdmin(user)
+      .then((res) => {
+        if (!cancelled) setResolution(res);
+      })
+      .catch((err) => {
+        console.error('[AdminHome] Errore verifica ruolo admin:', err);
+        if (!cancelled) {
+          setResolution(null);
+          setCheckError('Impossibile verificare i permessi su Firestore. Riprova tra poco.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setCheckingRole(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user, authLoading, recheckNonce]);
+
+  if (authLoading || (user && checkingRole && !resolution)) {
+    return (
+      <div className="min-h-[100dvh] flex items-center justify-center bg-[#0a0a0a] text-white/60 text-sm">
+        Verifico accesso…
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <AdminGoogleLogin onSignIn={signIn} />;
+  }
+
+  if (checkError) {
+    return (
+      <div className="min-h-[100dvh] flex items-center justify-center bg-[#0a0a0a] p-6">
+        <div className="w-full max-w-sm rounded-xl border border-white/10 bg-white/[0.02] p-6 space-y-4 text-center">
+          <p className="text-sm text-red-300">{checkError}</p>
+          <div className="flex justify-center gap-2">
+            <button
+              type="button"
+              onClick={triggerRecheck}
+              className="rounded-lg border border-white/20 px-4 py-2 text-xs text-white cursor-pointer"
+            >
+              Riprova
+            </button>
+            <button
+              type="button"
+              onClick={logOut}
+              className="rounded-lg bg-white text-black font-bold px-4 py-2 text-xs cursor-pointer"
+            >
+              Esci
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!resolution || resolution.status !== 'authorized') {
+    const reason =
+      resolution?.status === 'suspended'
+        ? 'suspended'
+        : resolution?.status === 'unverified_invite'
+          ? 'unverified_invite'
+          : 'denied';
+    return (
+      <AccessDeniedScreen
+        email={user.email || ''}
+        reason={reason}
+        onRetry={triggerRecheck}
+        onLogout={logOut}
+      />
+    );
+  }
+
+  return (
+    <Editor
+      user={user}
+      admin={resolution.admin}
+      justActivated={resolution.justActivated}
+      onLogout={logOut}
+      onUnauthorized={triggerRecheck}
+    />
+  );
 }

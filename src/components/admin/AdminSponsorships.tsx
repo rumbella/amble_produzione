@@ -63,14 +63,42 @@ const newId = (prefix: string) => `${prefix}-${Math.random().toString(36).slice(
 
 const cleanUrl = cleanMediaInputUrl;
 
-async function saveSponsorshipsApi(password: string, config: SponsorshipsConfig) {
-  const res = await fetch('/api/sponsorships', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-admin-password': password },
-    body: JSON.stringify(config),
-  });
+class ApiAuthError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function saveSponsorshipsApi(
+  getIdToken: (forceRefresh?: boolean) => Promise<string>,
+  config: SponsorshipsConfig,
+) {
+  const send = async (forceRefresh: boolean) => {
+    const token = await getIdToken(forceRefresh);
+    return fetch('/api/sponsorships', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(config),
+    });
+  };
+
+  let res = await send(false);
+  if (res.status === 401) {
+    res = await send(true);
+  }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Errore ${res.status}`);
+  if (!res.ok) {
+    const msg = data.error || `Errore ${res.status}`;
+    if (res.status === 401 || res.status === 403) {
+      throw new ApiAuthError(msg, res.status);
+    }
+    throw new Error(msg);
+  }
   return data as { ok: boolean; purged: boolean; config: SponsorshipsConfig };
 }
 
@@ -666,11 +694,11 @@ function findCampaignConflicts(config: SponsorshipsConfig, onlyForCampaignId?: s
 /* ---------- Componente principale Sponsorizzazioni ---------- */
 
 export function AdminSponsorships({
-  password,
-  onLogout,
+  getIdToken,
+  onUnauthorized,
 }: {
-  password: string;
-  onLogout: () => void;
+  getIdToken: (forceRefresh?: boolean) => Promise<string>;
+  onUnauthorized?: () => void;
 }) {
   const [config, setConfig] = useState<SponsorshipsConfig | null>(null);
   const [notPublishedYet, setNotPublishedYet] = useState(false);
@@ -892,7 +920,7 @@ export function AdminSponsorships({
     setSaving(true);
     setStatus(null);
     try {
-      const res = await saveSponsorshipsApi(password, toSave);
+      const res = await saveSponsorshipsApi(getIdToken, toSave);
       setConfig(res.config);
       setLocalSponsorshipsConfig(res.config);
       setEditingCampaign(null);
@@ -909,7 +937,9 @@ export function AdminSponsorships({
       );
     } catch (err) {
       const msg = (err as Error).message;
-      if (msg === 'Password errata') onLogout();
+      if (err instanceof ApiAuthError) {
+        onUnauthorized?.();
+      }
       setStatus({ kind: 'error', text: msg });
     } finally {
       setSaving(false);
