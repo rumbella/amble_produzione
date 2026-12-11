@@ -34,16 +34,21 @@ import {
   hasBackgroundMedia,
   INITIAL_SPONSORSHIPS_CONFIG,
   isSafeHttpsUrl,
+  normalizeSponsorLogoScale,
   PageBackground as EditorialBackground,
   resolvePageDressing,
+  SPONSOR_LOGO_SCALE_MAX,
+  SPONSOR_LOGO_SCALE_MIN,
   SponsorshipsConfig,
 } from '../../types/sponsorships';
 import {
   fetchSponsorshipsConfig,
   setLocalSponsorshipsConfig,
 } from '../../hooks/useSponsorshipsConfig';
+import { useHomepageConfig } from '../../hooks/useHomepageConfig';
+import { buildCampaignTicker } from '../../lib/campaignTicker';
 import { PageBackground } from '../PageBackground';
-import { SponsorMarquee } from '../SponsorMarquee';
+import { PlayerTicker } from '../PlayerTicker';
 import { CampaignPlayerSponsor } from '../CampaignPlayerSponsor';
 import {
   CATALOG_CONTENT_ITEMS,
@@ -622,11 +627,11 @@ function TargetPicker({
           </p>
           <div className="max-h-36 overflow-y-auto space-y-1 pr-1">
             {coveredItems.map((item) => {
-              const res = resolvePageDressing(draftConfig, item.targetId);
+              const res = resolvePageDressing(draftConfig, item.targetId, undefined, { pageKind: 'player' });
               const badge =
                 res.backgroundSource === 'campaign' && res.campaign
                   ? {
-                      text: `Sponsor · ${res.campaign.name || res.campaign.sponsor.name}`,
+                      text: `Sponsor (sfondo nei player) · ${res.campaign.name || res.campaign.sponsor.name}`,
                       cls: 'bg-[#ff2e55]/15 text-[#ff8aa0] border-[#ff2e55]/30',
                     }
                   : res.backgroundSource === 'editorial' && res.editorialBackground
@@ -700,6 +705,7 @@ export function AdminSponsorships({
   getIdToken: (forceRefresh?: boolean) => Promise<string>;
   onUnauthorized?: () => void;
 }) {
+  const homeConfig = useHomepageConfig();
   const [config, setConfig] = useState<SponsorshipsConfig | null>(null);
   const [notPublishedYet, setNotPublishedYet] = useState(false);
   const [subTab, setSubTab] = useState<'campaigns' | 'backgrounds'>('campaigns');
@@ -775,9 +781,18 @@ export function AdminSponsorships({
   );
 
   const previewContent = getCatalogItem(previewTargetId) ?? CATALOG_CONTENT_ITEMS[0];
-  const previewDressing = useMemo(
-    () => resolvePageDressing(liveDraftConfig, previewContent.targetId),
+  const previewPlayerDressing = useMemo(
+    () => resolvePageDressing(liveDraftConfig, previewContent.targetId, undefined, { pageKind: 'player' }),
     [liveDraftConfig, previewContent.targetId],
+  );
+  const previewListDressing = useMemo(
+    () => resolvePageDressing(liveDraftConfig, previewContent.targetId, undefined, { pageKind: 'list' }),
+    [liveDraftConfig, previewContent.targetId],
+  );
+  const activePhoneDressing = previewView === 'player' ? previewPlayerDressing : previewListDressing;
+  const previewTicker = useMemo(
+    () => buildCampaignTicker(homeConfig.ticker, previewPlayerDressing.campaign),
+    [homeConfig.ticker, previewPlayerDressing.campaign],
   );
 
   if (!config) {
@@ -834,6 +849,7 @@ export function AdminSponsorships({
         ...(editingCampaign.sponsor.link?.trim()
           ? { link: editingCampaign.sponsor.link.trim() }
           : { link: undefined }),
+        logoScale: normalizeSponsorLogoScale(editingCampaign.sponsor.logoScale),
       },
       background: hasBackgroundMedia(editingCampaign.background) ? editingCampaign.background : undefined,
       marquee: cleanedMarquee.length > 0 ? { items: cleanedMarquee } : undefined,
@@ -945,8 +961,6 @@ export function AdminSponsorships({
       setSaving(false);
     }
   };
-
-  const previewMarqueeItems = previewDressing.campaign?.marquee?.items ?? [];
 
   return (
     <div className="space-y-5 p-5">
@@ -1316,6 +1330,63 @@ export function AdminSponsorships({
                     <p className="text-amber-400 text-xs mt-1">Il link deve iniziare con https://</p>
                   )}
                 </div>
+
+                {/* Dimensione logo nella pagina del programma (testata) */}
+                <div className="space-y-1.5 pt-1 border-t border-white/10">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <label
+                      htmlFor="campaign-logo-scale"
+                      className="text-white/75"
+                    >
+                      Dimensione logo nella pagina del programma
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <span className="font-space font-bold text-white tabular-nums">
+                        {Math.round(normalizeSponsorLogoScale(editingCampaign.sponsor.logoScale) * 100)}%
+                      </span>
+                      {normalizeSponsorLogoScale(editingCampaign.sponsor.logoScale) !== 1 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEditingCampaign({
+                              ...editingCampaign,
+                              sponsor: { ...editingCampaign.sponsor, logoScale: 1 },
+                            })
+                          }
+                          className="text-[11px] text-white/55 hover:text-white underline cursor-pointer"
+                        >
+                          100%
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <input
+                    id="campaign-logo-scale"
+                    type="range"
+                    min={SPONSOR_LOGO_SCALE_MIN}
+                    max={SPONSOR_LOGO_SCALE_MAX}
+                    step={0.05}
+                    value={normalizeSponsorLogoScale(editingCampaign.sponsor.logoScale)}
+                    onChange={(e) =>
+                      setEditingCampaign({
+                        ...editingCampaign,
+                        sponsor: {
+                          ...editingCampaign.sponsor,
+                          logoScale: normalizeSponsorLogoScale(Number(e.target.value)),
+                        },
+                      })
+                    }
+                    className="w-full accent-white cursor-pointer"
+                  />
+                  <div className="flex items-center justify-between text-[10px] text-white/40 tabular-nums">
+                    <span>50%</span>
+                    <span>100%</span>
+                    <span>200%</span>
+                  </div>
+                  <p className="text-[11px] text-white/45">
+                    Regola solo il logo nella testata delle pagine programma (podcast, DJ set, playlist, Musik &amp; Talk). Nei player resta invariato.
+                  </p>
+                </div>
               </div>
 
               {/* Scelta contenuti */}
@@ -1364,18 +1435,24 @@ export function AdminSponsorships({
                     onChange={(background) => setEditingCampaign({ ...editingCampaign, background })}
                   />
                 )}
+                <p className="text-[11px] text-white/45">
+                  Lo sfondo della campagna compare nelle pagine dei singoli episodi, tracce e brani in ascolto. Nella pagina principale del programma restano striscia e logo sponsor, con lo sfondo normale del programma.
+                </p>
               </div>
 
-              {/* Frasi striscia SponsorMarquee */}
+              {/* Frasi della striscia sponsor (PlayerTicker) */}
               <div className="space-y-2 rounded-lg border border-white/10 p-3.5">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-xs uppercase tracking-widest text-white/50">
-                    Frasi striscia (SponsorMarquee)
+                    Frasi della striscia sponsor (stessa striscia della homepage)
                   </span>
-                  <span className="text-[11px] text-white/40">
+                  <span className="text-[11px] text-white/40 shrink-0">
                     {marqueeDraftText.split(/\r?\n/).filter((l) => l.trim()).length}/30
                   </span>
                 </div>
+                <p className="text-[11px] text-white/45">
+                  Stile e velocità sono quelli impostati per la striscia della homepage.
+                </p>
                 <textarea
                   rows={3}
                   value={marqueeDraftText}
@@ -1725,7 +1802,7 @@ export function AdminSponsorships({
 
           <div className="relative w-full max-w-[300px] aspect-[9/19] rounded-[28px] overflow-hidden border border-white/15 bg-[#0a0a0a]">
             <PageBackground
-              background={previewDressing.background}
+              background={activePhoneDressing.background}
               fallbackImage={previewContent.imageUrl}
               contained
             />
@@ -1737,62 +1814,117 @@ export function AdminSponsorships({
               <span className="w-3" />
             </div>
 
-            {/* Striscia SponsorMarquee se campagna attiva con frasi */}
-            {previewDressing.campaign && previewMarqueeItems.length > 0 && (
-              <div className="absolute top-10 inset-x-0 z-10 pointer-events-none">
-                <SponsorMarquee
-                  items={previewMarqueeItems}
-                  sponsorName={previewDressing.campaign.sponsor.name}
-                />
-              </div>
-            )}
-
             {previewView === 'player' ? (
-              <div className="absolute inset-x-3 bottom-7 z-10 rounded-2xl bg-[#0c0c0e]/50 backdrop-blur-md border border-white/15 px-3 py-3.5 flex flex-col items-center text-center">
-                {previewDressing.campaign && (
-                  <CampaignPlayerSponsor
-                    sponsor={previewDressing.campaign.sponsor}
-                    compact
-                    className="mb-2"
-                  />
+              <div className="absolute inset-x-0 bottom-7 z-10 flex flex-col items-center">
+                {previewTicker && (
+                  <PlayerTicker config={previewTicker} contained className="mb-1.5" />
                 )}
-                <p className="font-space text-xs font-bold text-white truncate max-w-full">
-                  {previewContent.title}
-                </p>
-                {previewContent.subtitle && (
-                  <p className="text-[9px] uppercase tracking-widest text-white/55 truncate max-w-full mt-0.5">
-                    {previewContent.subtitle}
+                <div className="w-[calc(100%-24px)] rounded-2xl bg-[#0c0c0e]/50 backdrop-blur-md border border-white/15 px-3 py-3.5 flex flex-col items-center text-center">
+                  {previewPlayerDressing.campaign && (
+                    <CampaignPlayerSponsor
+                      sponsor={previewPlayerDressing.campaign.sponsor}
+                      compact
+                      className="mb-2"
+                    />
+                  )}
+                  <p className="font-space text-xs font-bold text-white truncate max-w-full">
+                    {previewContent.title}
                   </p>
-                )}
-                <div className="mt-3 flex items-center justify-center gap-4">
-                  <span className="w-4 h-4 rounded-full bg-white/15" />
-                  <span className="w-10 h-10 rounded-full bg-white" />
-                  <span className="w-4 h-4 rounded-full bg-white/15" />
+                  {previewContent.subtitle && (
+                    <p className="text-[9px] uppercase tracking-widest text-white/55 truncate max-w-full mt-0.5">
+                      {previewContent.subtitle}
+                    </p>
+                  )}
+                  <div className="mt-3 flex items-center justify-center gap-4">
+                    <span className="w-4 h-4 rounded-full bg-white/15" />
+                    <span className="w-10 h-10 rounded-full bg-white" />
+                    <span className="w-4 h-4 rounded-full bg-white/15" />
+                  </div>
                 </div>
               </div>
             ) : (
-              <div className="absolute inset-x-4 top-20 z-10 flex flex-col items-center text-center gap-2">
+              <>
+                {previewTicker && (
+                  <div className="absolute top-10 inset-x-0 z-10 pointer-events-none">
+                    <PlayerTicker config={previewTicker} contained className="" />
+                  </div>
+                )}
+                <div
+                  className={`absolute inset-x-4 ${
+                    previewTicker ? 'top-24' : 'top-16'
+                  } z-10 flex flex-col items-center text-center gap-2`}
+                >
+                  {previewContent.imageUrl && (
+                    <img
+                      src={previewContent.imageUrl}
+                      alt=""
+                      className="w-20 h-20 rounded-2xl object-cover border border-white/15 shadow-lg"
+                      referrerPolicy="no-referrer"
+                    />
+                  )}
+                  <p className="font-space text-sm font-extrabold text-white leading-tight">
+                    {previewContent.title}
+                  </p>
+                  {previewListDressing.campaign && (
+                    <CampaignPlayerSponsor
+                      sponsor={previewListDressing.campaign.sponsor}
+                      variant="hero"
+                      compact
+                      className="mt-1"
+                    />
+                  )}
+                  <div className="w-full space-y-1.5 mt-2">
+                    <div className="h-8 rounded-lg bg-white/10 backdrop-blur-sm" />
+                    <div className="h-8 rounded-lg bg-white/10 backdrop-blur-sm" />
+                    <div className="h-8 rounded-lg bg-white/10 backdrop-blur-sm" />
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Anteprima compatta della testata pagina programma (sfondo editoriale/copertina, mai sfondo campagna) */}
+          <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3.5 space-y-2.5 max-w-[300px]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] uppercase tracking-wider font-space text-white/50">
+                Testata pagina programma
+              </span>
+              {previewListDressing.campaign && (
+                <span className="text-[10px] font-space text-white/65 tabular-nums">
+                  Logo {Math.round(normalizeSponsorLogoScale(previewListDressing.campaign.sponsor.logoScale) * 100)}%
+                </span>
+              )}
+            </div>
+            <div className="relative rounded-lg border border-white/10 bg-[#0a0a0a] p-3 overflow-hidden">
+              <PageBackground
+                background={previewListDressing.background}
+                fallbackImage={previewContent.imageUrl}
+                contained
+              />
+              <div className="relative z-10 flex flex-col items-center text-center gap-2">
                 {previewContent.imageUrl && (
                   <img
                     src={previewContent.imageUrl}
                     alt=""
-                    className="w-20 h-20 rounded-2xl object-cover border border-white/15 shadow-lg"
+                    className="w-14 h-14 rounded-xl object-cover border border-white/15 shadow"
                     referrerPolicy="no-referrer"
                   />
                 )}
-                <p className="font-space text-sm font-extrabold text-white leading-tight">
+                <p className="font-space text-xs font-extrabold text-white leading-tight truncate max-w-full">
                   {previewContent.title}
                 </p>
-                {previewDressing.campaign && (
-                  <CampaignPlayerSponsor sponsor={previewDressing.campaign.sponsor} compact />
+                {previewListDressing.campaign ? (
+                  <CampaignPlayerSponsor
+                    sponsor={previewListDressing.campaign.sponsor}
+                    variant="hero"
+                    compact
+                    className="mt-1"
+                  />
+                ) : (
+                  <span className="text-[11px] text-white/40">Nessuna campagna attiva</span>
                 )}
-                <div className="w-full space-y-1.5 mt-2">
-                  <div className="h-8 rounded-lg bg-white/10 backdrop-blur-sm" />
-                  <div className="h-8 rounded-lg bg-white/10 backdrop-blur-sm" />
-                  <div className="h-8 rounded-lg bg-white/10 backdrop-blur-sm" />
-                </div>
               </div>
-            )}
+            </div>
           </div>
 
           {/* Riepilogo priorità vincente sul contenuto selezionato */}
@@ -1801,20 +1933,28 @@ export function AdminSponsorships({
               <Sparkles size={12} /> Vince adesso su {previewContent.title}
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-white/55">Sfondo:</span>
+              <span className="text-white/55">Sfondo (player):</span>
               <span className="font-semibold text-white text-right truncate">
-                {previewDressing.backgroundSource === 'campaign' && previewDressing.campaign
-                  ? `Sponsor (${previewDressing.campaign.name || previewDressing.campaign.sponsor.name})`
-                  : previewDressing.backgroundSource === 'editorial' && previewDressing.editorialBackground
-                    ? `Editoriale (${previewDressing.editorialBackground.name})`
+                {previewPlayerDressing.backgroundSource === 'campaign' && previewPlayerDressing.campaign
+                  ? `Sponsor (${previewPlayerDressing.campaign.name || previewPlayerDressing.campaign.sponsor.name})`
+                  : previewPlayerDressing.backgroundSource === 'editorial' && previewPlayerDressing.editorialBackground
+                    ? `Editoriale (${previewPlayerDressing.editorialBackground.name})`
                     : 'Default (copertina)'}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-white/55">Sfondo (programma):</span>
+              <span className="font-semibold text-white text-right truncate">
+                {previewListDressing.backgroundSource === 'editorial' && previewListDressing.editorialBackground
+                  ? `Editoriale (${previewListDressing.editorialBackground.name})`
+                  : 'Default (copertina)'}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2">
               <span className="text-white/55">Sponsor:</span>
               <span className="font-semibold text-white text-right truncate">
-                {previewDressing.campaign
-                  ? previewDressing.campaign.sponsor.name
+                {previewPlayerDressing.campaign
+                  ? previewPlayerDressing.campaign.sponsor.name
                   : 'Nessuno'}
               </span>
             </div>

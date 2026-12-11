@@ -1,15 +1,17 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useParams, Navigate } from 'react-router';
 import { motion } from 'motion/react';
 import { ChevronRight } from 'lucide-react';
 import { PODCAST_ITEMS, getPodcastSongs } from '../data/podcasts';
 import { PageBackground } from '../components/PageBackground';
-import { SponsorMarquee } from '../components/SponsorMarquee';
+import { PlayerTicker } from '../components/PlayerTicker';
 import { CampaignPlayerSponsor } from '../components/CampaignPlayerSponsor';
+import { buildCampaignTicker } from '../lib/campaignTicker';
 import SongRowItem from '../components/SongRowItem';
 import { PlayButtonIcon } from '../components/PlayButtonIcon';
 import { usePlayer } from '../contexts/PlayerContext';
 import { useScrollMemory } from '../hooks/useScrollMemory';
+import { useHomepageConfig } from '../hooks/useHomepageConfig';
 import { usePageDressing } from '../hooks/usePageDressing';
 import { ShareButton } from '../components/ShareButton';
 import { ContentNotFound } from '../components/ContentNotFound';
@@ -25,9 +27,12 @@ export function SinglePodcastView() {
   const songsList = playlist ? getPodcastSongs(playlist.id) : [];
   const scrollRef = useScrollMemory();
 
-  const { campaign, background } = usePageDressing(playlist ? `podcast:${playlist.id}` : '');
-  const marqueeItems = campaign?.marquee?.items ?? [];
-  const hasMarquee = marqueeItems.length > 0;
+  const homeConfig = useHomepageConfig();
+  const { campaign, background } = usePageDressing(playlist ? `podcast:${playlist.id}` : '', { pageKind: 'list' });
+  const campaignTicker = useMemo(
+    () => buildCampaignTicker(homeConfig.ticker, campaign),
+    [homeConfig.ticker, campaign],
+  );
 
   if (numericMatch) {
     return <Navigate to={podcastPath(numericMatch.slug)} replace />;
@@ -51,17 +56,13 @@ export function SinglePodcastView() {
     <motion.main
       className="absolute inset-0 z-30 w-full h-full min-h-full bg-[#0a0a0a] overflow-hidden"
     >
-      {/* Scoped Full-Page Background (campaign > editorial > default cover) */}
+      {/* Scoped Full-Page Background (editorial > default cover) */}
       <PageBackground background={background} fallbackImage={playlist.imageUrl} />
 
-      {/* Sponsor Marquee Bar if campaign has marquee items */}
-      {campaign && hasMarquee && (
-        <div className="absolute top-[calc(var(--header-safe-pt)+42px)] md:top-[calc(env(safe-area-inset-top,0px)+3rem)] left-0 right-0 z-40 md:pl-[80px]">
-          <SponsorMarquee
-            items={marqueeItems}
-            sponsorName={campaign.sponsor.name}
-            link={campaign.sponsor.link}
-          />
+      {/* Sponsor Ticker Bar if campaign has marquee items */}
+      {campaignTicker && (
+        <div className="absolute top-[calc(var(--header-safe-pt)+42px)] md:top-[calc(env(safe-area-inset-top,0px)+3rem)] left-0 right-0 z-40 md:pl-[80px] pointer-events-none">
+          <PlayerTicker config={campaignTicker} inline className="" />
         </div>
       )}
 
@@ -69,7 +70,7 @@ export function SinglePodcastView() {
       <div 
         ref={scrollRef}
         className={`absolute inset-0 overflow-y-auto z-10 w-full h-full flex flex-col p-6 sm:p-10 ${
-          hasMarquee ? 'page-top-spacing-sponsored' : 'page-top-spacing'
+          campaignTicker ? 'page-top-spacing-sponsored' : 'page-top-spacing'
         } md:pl-[104px]`}
       >
         <div className="w-full max-w-[1200px] mx-auto pb-44">
@@ -125,8 +126,8 @@ export function SinglePodcastView() {
                 <ShareButton target={shareTarget} statId={`podcast:${playlist.id}`} variant="pill" />
               </div>
               {campaign && (
-                <div className="mt-5 flex justify-center md:justify-start">
-                  <CampaignPlayerSponsor sponsor={campaign.sponsor} />
+                <div className="mt-6 flex justify-center md:justify-start">
+                  <CampaignPlayerSponsor sponsor={campaign.sponsor} variant="hero" />
                 </div>
               )}
             </div>

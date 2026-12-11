@@ -1,15 +1,17 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router';
-import { motion } from 'motion/react';
+import { motion, useIsPresent } from 'motion/react';
 import { SkipBack, SkipForward } from 'lucide-react';
 import { DJSET_ITEMS, getDjSetSongs } from '../data/djsets';
 import { PlayButtonIcon } from '../components/PlayButtonIcon';
 import { usePlayer } from '../contexts/PlayerContext';
 import { usePlayerHeightObserver } from '../hooks/usePlayerHeightObserver';
+import { useHomepageConfig } from '../hooks/useHomepageConfig';
 import { usePageDressing } from '../hooks/usePageDressing';
 import { PageBackground } from '../components/PageBackground';
-import { SponsorMarquee } from '../components/SponsorMarquee';
+import { PlayerTicker } from '../components/PlayerTicker';
 import { CampaignPlayerSponsor } from '../components/CampaignPlayerSponsor';
+import { buildCampaignTicker } from '../lib/campaignTicker';
 import { useSwipe } from '../hooks/useSwipe';
 import { useHeartBurst } from '../components/HeartBurst';
 import { ShareButton, useShare } from '../components/ShareButton';
@@ -32,9 +34,13 @@ export function SingleDjSetTrackView() {
   const sIndex = songsList.findIndex(s => s.slug === trackSlug);
   const song = sIndex !== -1 ? songsList[sIndex] : undefined;
 
+  const homeConfig = useHomepageConfig();
+  const isPresent = useIsPresent();
   const { campaign, background } = usePageDressing(playlist ? `djset:${playlist.id}` : '');
-  const marqueeItems = campaign?.marquee?.items ?? [];
-  const hasMarquee = marqueeItems.length > 0;
+  const campaignTicker = useMemo(
+    () => buildCampaignTicker(homeConfig.ticker, campaign),
+    [homeConfig.ticker, campaign],
+  );
 
   const songAudio = song?.audioUrl ?? '';
   const itemId = playlist && sIndex !== -1 ? `djset_track:${playlist.id}:${sIndex}` : '';
@@ -133,23 +139,18 @@ export function SingleDjSetTrackView() {
         fallbackImage={song?.imageUrl || playlist?.imageUrl}
       />
 
-      {/* Sponsor Marquee Bar if campaign has marquee items */}
-      {campaign && hasMarquee && (
-        <div className="absolute top-[calc(var(--header-safe-pt)+42px)] md:top-[calc(env(safe-area-inset-top,0px)+3rem)] left-0 right-0 z-40 md:pl-[80px]">
-          <SponsorMarquee
-            items={marqueeItems}
-            sponsorName={campaign.sponsor.name}
-            link={campaign.sponsor.link}
-          />
-        </div>
-      )}
-
       {/* The Player Box in normal flex flow */}
-      <div className={`relative z-10 w-full max-w-[500px] h-full flex flex-col justify-end items-center pb-2 md:pb-6 px-6 mx-auto pointer-events-auto ${
-        hasMarquee ? 'pt-16 sm:pt-20' : ''
-      }`}>
+      <div className="relative z-10 w-full max-w-[500px] h-full flex flex-col justify-end items-center pb-2 md:pb-6 px-6 mx-auto pointer-events-auto">
         <div className="flex-1 min-h-[10px]" />
         <div ref={playerCardRef} className="shrink-0 flex flex-col items-center w-full">
+          {campaignTicker && (
+            <PlayerTicker
+              config={campaignTicker}
+              active={isPresent}
+              layerClassName="z-[35]"
+              className="mb-[7px]"
+            />
+          )}
           <div 
             ref={playerSwipeRef}
             className="glass-panel animated-gradient-border w-full px-4 sm:px-6 py-5 flex flex-col items-center shrink-0 bg-[#0c0c0e]/45 backdrop-blur-md shadow-2xl rounded-3xl"

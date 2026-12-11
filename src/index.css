@@ -119,11 +119,11 @@
   }
 
   .page-top-spacing-sponsored {
-    padding-top: calc(var(--header-safe-pt) + 74px);
+    padding-top: calc(var(--header-safe-pt) + 54px + clamp(34px, 8.8vw, 64px));
   }
   @media (min-width: 768px) {
     .page-top-spacing-sponsored {
-      padding-top: calc(env(safe-area-inset-top, 0px) + 6.25rem);
+      padding-top: calc(env(safe-area-inset-top, 0px) + 4.5rem + clamp(34px, 8.8vw, 64px));
     }
   }
 }
@@ -229,21 +229,6 @@
   -webkit-mask-composite: xor;
   mask-composite: exclude;
   pointer-events: none;
-}
-
-@keyframes marquee {
-  0% { transform: translateX(0%); }
-  100% { transform: translateX(-50%); }
-}
-
-.animate-marquee {
-  display: flex;
-  width: max-content;
-  animation: marquee 25s linear infinite;
-}
-
-.animate-marquee:hover {
-  animation-play-state: paused;
 }
 
 .has-mini-player .overflow-y-auto {

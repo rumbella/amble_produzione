@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   EMPTY_SPONSORSHIPS_CONFIG,
   isSponsorshipsConfig,
+  normalizeSponsorshipsConfig,
   SPONSORSHIPS_CONFIG_URL,
   SponsorshipsConfig,
 } from '../types/sponsorships';
@@ -17,7 +18,7 @@ function readLocal(): SponsorshipsConfig | null {
     const raw = localStorage.getItem(LOCAL_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    return isSponsorshipsConfig(parsed) ? parsed : null;
+    return isSponsorshipsConfig(parsed) ? normalizeSponsorshipsConfig(parsed) : null;
   } catch {
     return null;
   }
@@ -49,7 +50,7 @@ export async function fetchSponsorshipsConfig(): Promise<SponsorshipsConfig | nu
     const res = await fetch(SPONSORSHIPS_CONFIG_URL, { cache: 'no-store' });
     if (!res.ok) return null;
     const data = await res.json();
-    return isSponsorshipsConfig(data) ? data : null;
+    return isSponsorshipsConfig(data) ? normalizeSponsorshipsConfig(data) : null;
   } catch {
     return null;
   }

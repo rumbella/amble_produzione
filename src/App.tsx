@@ -1,8 +1,8 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { BrowserRouter, Routes, Route, Link, useLocation, useNavigate, useParams, Navigate } from 'react-router';
 import { Play, Pause, Heart, Share2, Menu as MenuIcon, Mic, ListMusic, Disc3, LogIn, LogOut, User as UserIcon, Home, ChevronLeft, ChevronRight, ArrowLeft, SkipBack, SkipForward, Radio, MoreHorizontal, Link2, X } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useIsPresent } from 'motion/react';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { PlayerProvider, usePlayer } from './contexts/PlayerContext';
 import { db } from './lib/firebase';
@@ -31,8 +31,8 @@ import { PlayButtonIcon } from './components/PlayButtonIcon';
 import { useHomepageConfig } from './hooks/useHomepageConfig';
 import type { HomepageConfig } from './types/homepage';
 import { PageBackground } from './components/PageBackground';
-import { SponsorMarquee } from './components/SponsorMarquee';
 import { CampaignPlayerSponsor } from './components/CampaignPlayerSponsor';
+import { buildCampaignTicker } from './lib/campaignTicker';
 import { usePageDressing } from './hooks/usePageDressing';
 import { useSwipe, SwipeDir } from './hooks/useSwipe';
 import { useHeartBurst } from './components/HeartBurst';
@@ -633,9 +633,12 @@ function MusikTalkView() {
   const navigate = useNavigate();
   const [bgUrl] = useState(() => "https://radioamble-cdn.b-cdn.net/Musik%20%26%20Talk/post%20animato%20musik%26talk%20%20(5).jpg");
   const scrollRef = useScrollMemory();
-  const { campaign, background } = usePageDressing('musiktalk');
-  const marqueeItems = campaign?.marquee?.items ?? [];
-  const hasMarquee = marqueeItems.length > 0;
+  const homeConfig = useHomepageConfig();
+  const { campaign, background } = usePageDressing('musiktalk', { pageKind: 'list' });
+  const campaignTicker = useMemo(
+    () => buildCampaignTicker(homeConfig.ticker, campaign),
+    [homeConfig.ticker, campaign],
+  );
   const listHasCurrent = MUSIK_TALK_EPISODES.some(s => s.audioUrl === currentTrackUrl);
   const listIsPlaying = isPlaying && listHasCurrent;
   const listIsLoading = isLoading && listHasCurrent;
@@ -644,17 +647,13 @@ function MusikTalkView() {
     <motion.main
       className="absolute inset-0 z-30 w-full h-full min-h-full bg-[#0a0a0a] overflow-hidden"
     >
-      {/* Immersive Background (campaign > editorial > default Musik & Talk artwork) */}
+      {/* Immersive Background (editorial > default Musik & Talk artwork) */}
       <PageBackground background={background} fallbackImage={bgUrl} />
 
-      {/* Sponsor Marquee Bar if campaign has marquee items */}
-      {campaign && hasMarquee && (
-        <div className="absolute top-[calc(var(--header-safe-pt)+42px)] md:top-[calc(env(safe-area-inset-top,0px)+3rem)] left-0 right-0 z-40 md:pl-[80px]">
-          <SponsorMarquee
-            items={marqueeItems}
-            sponsorName={campaign.sponsor.name}
-            link={campaign.sponsor.link}
-          />
+      {/* Sponsor Ticker Bar if campaign has marquee items */}
+      {campaignTicker && (
+        <div className="absolute top-[calc(var(--header-safe-pt)+42px)] md:top-[calc(env(safe-area-inset-top,0px)+3rem)] left-0 right-0 z-40 md:pl-[80px] pointer-events-none">
+          <PlayerTicker config={campaignTicker} inline className="" />
         </div>
       )}
 
@@ -662,7 +661,7 @@ function MusikTalkView() {
       <div 
         ref={scrollRef}
         className={`absolute inset-0 overflow-y-auto z-10 w-full h-full flex flex-col p-6 sm:p-10 ${
-          hasMarquee ? 'page-top-spacing-sponsored' : 'page-top-spacing'
+          campaignTicker ? 'page-top-spacing-sponsored' : 'page-top-spacing'
         } md:pl-[104px]`}
       >
         <div className="w-full max-w-[1200px] mx-auto pb-44">
@@ -726,8 +725,8 @@ function MusikTalkView() {
                 />
               </div>
               {campaign && (
-                <div className="mt-5 flex justify-center md:justify-start">
-                  <CampaignPlayerSponsor sponsor={campaign.sponsor} />
+                <div className="mt-6 flex justify-center md:justify-start">
+                  <CampaignPlayerSponsor sponsor={campaign.sponsor} variant="hero" />
                 </div>
               )}
             </div>
@@ -780,9 +779,13 @@ function SingleMusikTalkEpisodeView() {
   const epIndex = MUSIK_TALK_EPISODES.findIndex(ep => ep.slug === episodeSlug);
   const ep = epIndex !== -1 ? MUSIK_TALK_EPISODES[epIndex] : undefined;
 
+  const homeConfig = useHomepageConfig();
+  const isPresent = useIsPresent();
   const { campaign, background } = usePageDressing('musiktalk');
-  const marqueeItems = campaign?.marquee?.items ?? [];
-  const hasMarquee = marqueeItems.length > 0;
+  const campaignTicker = useMemo(
+    () => buildCampaignTicker(homeConfig.ticker, campaign),
+    [homeConfig.ticker, campaign],
+  );
 
   const bgUrl = ep?.imageUrl;
   const itemId = ep ? `musiktalk_ep:${ep.id}` : '';
@@ -884,23 +887,18 @@ function SingleMusikTalkEpisodeView() {
         fallbackImage={bgUrl || 'https://radioamble-cdn.b-cdn.net/Musik%20%26%20Talk/post%20animato%20musik%26talk%20%20(5).jpg'}
       />
 
-      {/* Sponsor Marquee Bar if campaign has marquee items */}
-      {campaign && hasMarquee && (
-        <div className="absolute top-[calc(var(--header-safe-pt)+42px)] md:top-[calc(env(safe-area-inset-top,0px)+3rem)] left-0 right-0 z-40 md:pl-[80px]">
-          <SponsorMarquee
-            items={marqueeItems}
-            sponsorName={campaign.sponsor.name}
-            link={campaign.sponsor.link}
-          />
-        </div>
-      )}
-
       {/* The Player Box in normal flex flow */}
-      <div className={`relative z-10 w-full max-w-[500px] h-full flex flex-col justify-end items-center pb-2 md:pb-6 px-6 mx-auto pointer-events-auto ${
-        hasMarquee ? 'pt-16 sm:pt-20' : ''
-      }`}>
+      <div className="relative z-10 w-full max-w-[500px] h-full flex flex-col justify-end items-center pb-2 md:pb-6 px-6 mx-auto pointer-events-auto">
         <div className="flex-1 min-h-[10px]" />
         <div ref={playerCardRef} className="shrink-0 flex flex-col items-center w-full">
+          {campaignTicker && (
+            <PlayerTicker
+              config={campaignTicker}
+              active={isPresent}
+              layerClassName="z-[35]"
+              className="mb-[7px]"
+            />
+          )}
           <div 
             ref={playerSwipeRef}
             className="glass-panel animated-gradient-border w-full px-4 sm:px-6 py-4 sm:py-6 flex flex-col items-center text-center shrink-0 bg-[#0c0c0e]/45 backdrop-blur-md shadow-2xl rounded-3xl"

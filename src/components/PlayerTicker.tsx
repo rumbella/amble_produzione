@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useIsPresent } from 'motion/react';
 import { HomeTicker, resolveTicker } from '../types/homepage';
 
 export interface TickerDisplayItem {
@@ -17,8 +17,12 @@ export interface PlayerTickerProps {
   items?: TickerExternalItem[];
   /** Margini del segnaposto sopra il player (default 7px) */
   className?: string;
-  /** Se true renderizza inline dentro un contenitore (es. anteprima telefono in /admin) */
+  /** Se true renderizza inline ridotto dentro un contenitore (es. anteprima telefono in /admin) */
   contained?: boolean;
+  /** Se true renderizza nel normale flusso a dimensione piena (senza portal), per le pagine elenco */
+  inline?: boolean;
+  /** Classi z-index personalizzate per il layer portal (default: z-[15] se cliccabile, z-[5] altrimenti) */
+  layerClassName?: string;
   /** Se false nasconde il layer portaled (es. durante uscita pagina) mantenendo il segnaposto */
   active?: boolean;
 }
@@ -102,10 +106,14 @@ export const PlayerTicker: React.FC<PlayerTickerProps> = ({
   items,
   className = 'mb-[7px]',
   contained = false,
+  inline = false,
+  layerClassName,
   active = true,
 }) => {
   const ticker = useMemo(() => resolveTicker(config), [config]);
   const reducedMotion = usePrefersReducedMotion();
+  const isPresent = useIsPresent();
+  const portalActive = active && isPresent;
 
   const displayItems = useMemo<TickerDisplayItem[]>(() => {
     if (!ticker.enabled) return [];
@@ -130,6 +138,7 @@ export const PlayerTicker: React.FC<PlayerTickerProps> = ({
   const [fadeIndex, setFadeIndex] = useState<number>(0);
 
   const hasContent = ticker.enabled && displayItems.length > 0;
+  const isInFlow = contained || inline;
 
   // Reset fade index when content changes
   useEffect(() => {
@@ -149,8 +158,10 @@ export const PlayerTicker: React.FC<PlayerTickerProps> = ({
     const el = anchorRef.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
-    if (contained) {
-      setViewportWidth((prev) => (Math.abs(prev - r.width) > 0.5 ? r.width : prev));
+    if (isInFlow) {
+      if (r.width > 0) {
+        setViewportWidth((prev) => (Math.abs(prev - r.width) > 0.5 ? r.width : prev));
+      }
       return;
     }
     setViewportWidth(window.innerWidth);
@@ -161,7 +172,7 @@ export const PlayerTicker: React.FC<PlayerTickerProps> = ({
           : { top: r.top, height: r.height },
       );
     }
-  }, [contained]);
+  }, [isInFlow]);
 
   const measureUnit = useCallback(() => {
     const u = unitRef.current;
@@ -172,7 +183,7 @@ export const PlayerTicker: React.FC<PlayerTickerProps> = ({
     }
   }, []);
 
-  // Sincronizza la posizione verticale del layer fixed con il segnaposto sopra il player
+  // Sincronizza larghezza (inline/contained) oppure posizione verticale del layer fixed (portal)
   useLayoutEffect(() => {
     if (!hasContent) return;
     measureAnchor();
@@ -183,32 +194,38 @@ export const PlayerTicker: React.FC<PlayerTickerProps> = ({
     if (typeof ResizeObserver !== 'undefined' && el) {
       const ro = new ResizeObserver(measureAnchor);
       ro.observe(el);
-      if (el.parentElement) ro.observe(el.parentElement);
-      if (el.parentElement?.parentElement) ro.observe(el.parentElement.parentElement);
+      if (!isInFlow) {
+        if (el.parentElement) ro.observe(el.parentElement);
+        if (el.parentElement?.parentElement) ro.observe(el.parentElement.parentElement);
+      }
       observers.push(ro);
     }
 
-    const homeMain = el?.closest('.home-main');
+    const homeMain = !isInFlow ? el?.closest('.home-main') : null;
     const onTransitionEnd = () => measureAnchor();
     homeMain?.addEventListener('transitionend', onTransitionEnd);
 
     window.addEventListener('resize', measureAnchor, { passive: true });
-    window.addEventListener('orientationchange', measureAnchor, { passive: true });
-    window.visualViewport?.addEventListener('resize', measureAnchor, { passive: true });
-    window.visualViewport?.addEventListener('scroll', measureAnchor, { passive: true });
+    if (!isInFlow) {
+      window.addEventListener('orientationchange', measureAnchor, { passive: true });
+      window.visualViewport?.addEventListener('resize', measureAnchor, { passive: true });
+      window.visualViewport?.addEventListener('scroll', measureAnchor, { passive: true });
+    }
 
     return () => {
       window.cancelAnimationFrame(rafId);
       observers.forEach((o) => o.disconnect());
       homeMain?.removeEventListener('transitionend', onTransitionEnd);
       window.removeEventListener('resize', measureAnchor);
-      window.removeEventListener('orientationchange', measureAnchor);
-      window.visualViewport?.removeEventListener('resize', measureAnchor);
-      window.visualViewport?.removeEventListener('scroll', measureAnchor);
+      if (!isInFlow) {
+        window.removeEventListener('orientationchange', measureAnchor);
+        window.visualViewport?.removeEventListener('resize', measureAnchor);
+        window.visualViewport?.removeEventListener('scroll', measureAnchor);
+      }
     };
-  }, [hasContent, measureAnchor]);
+  }, [hasContent, isInFlow, measureAnchor]);
 
-  const portalReady = contained || (active && rect !== null);
+  const portalReady = isInFlow || (portalActive && rect !== null);
 
   // Misura larghezza unità testo per mantenere velocità costante in px/s
   useLayoutEffect(() => {
@@ -237,7 +254,7 @@ export const PlayerTicker: React.FC<PlayerTickerProps> = ({
       window.cancelAnimationFrame(rafId);
       ro?.disconnect();
     };
-  }, [hasContent, reducedMotion, portalReady, displayItems, ticker.style, contained, viewportWidth, measureUnit, measureAnchor]);
+  }, [hasContent, reducedMotion, portalReady, displayItems, ticker.style, contained, inline, viewportWidth, measureUnit, measureAnchor]);
 
   if (!hasContent) return null;
 
@@ -302,7 +319,7 @@ export const PlayerTicker: React.FC<PlayerTickerProps> = ({
       {reducedMotion ? (
         <div
           className={`w-full flex items-center justify-center overflow-hidden ${
-            contained ? 'px-2' : 'px-4 md:pl-[92px] md:pr-6'
+            contained ? 'px-2' : inline ? 'px-4 md:px-6' : 'px-4 md:pl-[92px] md:pr-6'
           }`}
         >
           <AnimatePresence mode="wait" initial={false}>
@@ -348,28 +365,57 @@ export const PlayerTicker: React.FC<PlayerTickerProps> = ({
       <div
         ref={anchorRef}
         className={`w-full shrink-0 overflow-hidden pointer-events-none ${slotHeightClass} ${className}`}
-        aria-label="Anteprima striscia homepage"
+        aria-label="Anteprima striscia"
       >
         {stripContent}
       </div>
     );
   }
 
+  // Modalità inline a dimensione piena (pagine elenco scorrevoli)
+  if (inline) {
+    return (
+      <div
+        ref={anchorRef}
+        className={`w-full shrink-0 overflow-hidden ${slotHeightClass} ${className}`}
+      >
+        {isClickable && sponsorHref ? (
+          <a
+            href={sponsorHref}
+            target="_blank"
+            rel="noopener noreferrer sponsored"
+            title={`Visita ${sponsorHref.replace(/^https:\/\/(www\.)?/i, '').replace(/\/$/, '')}`}
+            className="w-full h-full pointer-events-auto cursor-pointer overflow-hidden flex items-center"
+          >
+            {stripContent}
+          </a>
+        ) : (
+          <div className="w-full h-full pointer-events-none overflow-hidden flex items-center">
+            {stripContent}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   // Modalità full-bleed (100vw via portal su document.body)
+  const clickableZClass = layerClassName ?? 'z-[15]';
+  const staticZClass = layerClassName ?? 'z-[5]';
+
   const portalLayer =
-    active && rect && typeof document !== 'undefined'
+    portalActive && rect && typeof document !== 'undefined'
       ? createPortal(
           isClickable && sponsorHref ? (
             <a
               href={sponsorHref}
               target="_blank"
-              rel="noopener noreferrer"
+              rel="noopener noreferrer sponsored"
               title={`Visita ${sponsorHref.replace(/^https:\/\/(www\.)?/i, '').replace(/\/$/, '')}`}
               style={{
                 top: `${rect.top}px`,
                 height: `${rect.height}px`,
               }}
-              className="fixed left-0 w-screen z-[15] pointer-events-auto cursor-pointer overflow-hidden flex items-center"
+              className={`fixed left-0 w-screen ${clickableZClass} pointer-events-auto cursor-pointer overflow-hidden flex items-center`}
             >
               {stripContent}
             </a>
@@ -379,7 +425,7 @@ export const PlayerTicker: React.FC<PlayerTickerProps> = ({
                 top: `${rect.top}px`,
                 height: `${rect.height}px`,
               }}
-              className="fixed left-0 w-screen z-[5] pointer-events-none overflow-hidden flex items-center"
+              className={`fixed left-0 w-screen ${staticZClass} pointer-events-none overflow-hidden flex items-center`}
               aria-live={ticker.mode === 'messages' ? 'polite' : undefined}
             >
               {stripContent}

@@ -233,6 +233,15 @@ function cleanSponsorshipsConfig(input: unknown, allowedBases: readonly string[]
       link = sp.link.trim();
     }
 
+    let logoScale: number | undefined;
+    if (sp.logoScale !== undefined && sp.logoScale !== null && sp.logoScale !== '') {
+      const n = Number(sp.logoScale);
+      if (!Number.isFinite(n)) {
+        throw new Error(`${label}: la dimensione del logo sponsor non è valida`);
+      }
+      logoScale = Math.round(Math.min(Math.max(n, 0.5), 2) * 100) / 100;
+    }
+
     const targets = cleanTargets(c.targets, label);
 
     let background: ReturnType<typeof cleanBackground> | undefined;
@@ -284,6 +293,7 @@ function cleanSponsorshipsConfig(input: unknown, allowedBases: readonly string[]
         label: sponsorLabel,
         ...(logoUrl ? { logoUrl } : {}),
         ...(link ? { link } : {}),
+        ...(logoScale !== undefined ? { logoScale } : {}),
       },
       targets,
       ...(background ? { background } : {}),

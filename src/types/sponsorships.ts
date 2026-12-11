@@ -26,6 +26,17 @@ export interface CampaignSponsor {
   logoUrl?: string;
   link?: string;
   label: string;
+  /** 0.5–2, default 1 — vale solo per il logo nella testata della pagina programma */
+  logoScale?: number;
+}
+
+export const SPONSOR_LOGO_SCALE_MIN = 0.5;
+export const SPONSOR_LOGO_SCALE_MAX = 2;
+
+export function normalizeSponsorLogoScale(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 1;
+  const clamped = Math.min(Math.max(value, SPONSOR_LOGO_SCALE_MIN), SPONSOR_LOGO_SCALE_MAX);
+  return Math.round(clamped * 100) / 100;
 }
 
 export interface Campaign {
@@ -203,6 +214,8 @@ function compareByPriorityAndRecency<T extends { updatedAt?: string; startsAt?: 
 
 export type BackgroundSource = 'campaign' | 'editorial' | 'default';
 
+export type PageKind = 'player' | 'list';
+
 export interface PageDressingResult {
   campaign?: Campaign;
   editorialBackground?: PageBackground;
@@ -213,21 +226,35 @@ export interface PageDressingResult {
 }
 
 /**
- * Risolve campagna e sfondo vincente per un dato targetId secondo le priorità:
- * 1) campagna sponsor attiva (specifico > categoria > all; a parità, la più recente)
- * 2) sfondo editoriale con target specifico
- * 3) sfondo editoriale di categoria
- * 4) sfondo editoriale 'all'
- * 5) undefined (default: copertina del contenuto)
+ * Risolve campagna e sfondo vincente per un dato targetId.
+ * La campagna attiva (`campaign`) viene sempre restituita in entrambe le modalità
+ * (per striscia sponsor e logo), con priorità: specifico > categoria > all; a parità, la più recente.
+ *
+ * Priorità dello sfondo in base a `options.pageKind`:
+ * - `'player'` (default, pagine di ascolto di singoli episodi/tracce/brani):
+ *   1) sfondo della campagna sponsor attiva (se presente)
+ *   2) sfondo editoriale con target specifico
+ *   3) sfondo editoriale di categoria
+ *   4) sfondo editoriale 'all'
+ *   5) undefined (default: copertina del contenuto sfocata)
+ * - `'list'` (pagine principali dei programmi/elenchi):
+ *   lo sfondo della campagna viene ignorato; priorità:
+ *   1) sfondo editoriale con target specifico
+ *   2) sfondo editoriale di categoria
+ *   3) sfondo editoriale 'all'
+ *   4) undefined (default: copertina del contenuto sfocata)
  */
 export function resolvePageDressing(
   config: SponsorshipsConfig,
   targetId: string,
   now: Date = new Date(),
+  options: { pageKind?: PageKind } = {},
 ): PageDressingResult {
   if (!targetId) {
     return { backgroundSource: 'default', matchingCampaigns: [] };
   }
+
+  const pageKind: PageKind = options.pageKind ?? 'player';
 
   const rankedCampaigns = (config.campaigns ?? [])
     .map((item, index) => ({
@@ -255,7 +282,7 @@ export function resolvePageDressing(
 
   const editorialBackground = rankedBackgrounds[0]?.item;
 
-  if (campaign && hasBackgroundMedia(campaign.background)) {
+  if (pageKind === 'player' && campaign && hasBackgroundMedia(campaign.background)) {
     return {
       campaign,
       editorialBackground,
@@ -329,6 +356,19 @@ export function isSponsorshipsConfig(value: unknown): value is SponsorshipsConfi
   if (!Array.isArray(v.campaigns) || !v.campaigns.every(isCampaign)) return false;
   if (!Array.isArray(v.backgrounds) || !v.backgrounds.every(isPageBackgroundEntry)) return false;
   return true;
+}
+
+export function normalizeSponsorshipsConfig(config: SponsorshipsConfig): SponsorshipsConfig {
+  return {
+    ...config,
+    campaigns: config.campaigns.map((c) => ({
+      ...c,
+      sponsor: {
+        ...c.sponsor,
+        logoScale: normalizeSponsorLogoScale(c.sponsor.logoScale),
+      },
+    })),
+  };
 }
 
 /**

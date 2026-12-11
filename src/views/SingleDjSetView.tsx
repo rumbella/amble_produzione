@@ -1,17 +1,19 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useParams, Navigate } from 'react-router';
 import { motion } from 'motion/react';
 import { ChevronRight, ListMusic } from 'lucide-react';
 import { DJSET_ITEMS, getDjSetSongs } from '../data/djsets';
 import { PageBackground } from '../components/PageBackground';
-import { SponsorMarquee } from '../components/SponsorMarquee';
+import { PlayerTicker } from '../components/PlayerTicker';
 import { CampaignPlayerSponsor } from '../components/CampaignPlayerSponsor';
+import { buildCampaignTicker } from '../lib/campaignTicker';
 import SongRowItem from '../components/SongRowItem';
 import DjSetStackSwipe from '../components/DjSetStackSwipe';
 import TracksBottomSheet from '../components/TracksBottomSheet';
 import { PlayButtonIcon } from '../components/PlayButtonIcon';
 import { usePlayer } from '../contexts/PlayerContext';
 import { useScrollMemory } from '../hooks/useScrollMemory';
+import { useHomepageConfig } from '../hooks/useHomepageConfig';
 import { usePageDressing } from '../hooks/usePageDressing';
 import { ShareButton } from '../components/ShareButton';
 import { ContentNotFound } from '../components/ContentNotFound';
@@ -27,9 +29,12 @@ export function SingleDjSetView() {
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const scrollRef = useScrollMemory();
 
-  const { campaign, background } = usePageDressing(playlist ? `djset:${playlist.id}` : '');
-  const marqueeItems = campaign?.marquee?.items ?? [];
-  const hasMarquee = marqueeItems.length > 0;
+  const homeConfig = useHomepageConfig();
+  const { campaign, background } = usePageDressing(playlist ? `djset:${playlist.id}` : '', { pageKind: 'list' });
+  const campaignTicker = useMemo(
+    () => buildCampaignTicker(homeConfig.ticker, campaign),
+    [homeConfig.ticker, campaign],
+  );
 
   if (numericMatch) {
     return <Navigate to={setPath(numericMatch.slug)} replace />;
@@ -54,17 +59,13 @@ export function SingleDjSetView() {
     <motion.main
       className="absolute inset-0 z-30 w-full h-full min-h-full bg-[#0a0a0a] overflow-hidden"
     >
-      {/* Scoped Full-Page Background (campaign > editorial > default cover) */}
+      {/* Scoped Full-Page Background (editorial > default cover) */}
       <PageBackground background={background} fallbackImage={playlist.imageUrl} />
 
-      {/* Sponsor Marquee Bar if campaign has marquee items */}
-      {campaign && hasMarquee && (
-        <div className="absolute top-[calc(var(--header-safe-pt)+42px)] md:top-[calc(env(safe-area-inset-top,0px)+3rem)] left-0 right-0 z-40 md:pl-[80px]">
-          <SponsorMarquee
-            items={marqueeItems}
-            sponsorName={campaign.sponsor.name}
-            link={campaign.sponsor.link}
-          />
+      {/* Sponsor Ticker Bar if campaign has marquee items */}
+      {campaignTicker && (
+        <div className="absolute top-[calc(var(--header-safe-pt)+42px)] md:top-[calc(env(safe-area-inset-top,0px)+3rem)] left-0 right-0 z-40 md:pl-[80px] pointer-events-none">
+          <PlayerTicker config={campaignTicker} inline className="" />
         </div>
       )}
 
@@ -72,7 +73,7 @@ export function SingleDjSetView() {
       <div 
         ref={scrollRef}
         className={`absolute inset-0 overflow-y-auto z-10 w-full h-full flex flex-col p-6 sm:p-10 ${
-          hasMarquee ? 'page-top-spacing-sponsored' : 'page-top-spacing'
+          campaignTicker ? 'page-top-spacing-sponsored' : 'page-top-spacing'
         } md:pl-[104px]`}
       >
         <div className="w-full max-w-[1200px] mx-auto pb-44">
@@ -129,8 +130,8 @@ export function SingleDjSetView() {
                   <ShareButton target={shareTarget} statId={`djset:${playlist.id}`} variant="pill" />
                 </div>
                 {campaign && (
-                  <div className="mt-5 flex justify-center md:justify-start">
-                    <CampaignPlayerSponsor sponsor={campaign.sponsor} />
+                  <div className="mt-6 flex justify-center md:justify-start">
+                    <CampaignPlayerSponsor sponsor={campaign.sponsor} variant="hero" />
                   </div>
                 )}
               </div>
@@ -183,8 +184,8 @@ export function SingleDjSetView() {
                   <ShareButton target={shareTarget} statId={`djset:${playlist.id}`} variant="pill" className="h-9 px-4 text-xs" />
                 </div>
                 {campaign && (
-                  <div className="mt-4 flex justify-center">
-                    <CampaignPlayerSponsor sponsor={campaign.sponsor} />
+                  <div className="mt-6 flex justify-center">
+                    <CampaignPlayerSponsor sponsor={campaign.sponsor} variant="hero" className="md:items-center" />
                   </div>
                 )}
               </div>
